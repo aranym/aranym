@@ -560,6 +560,8 @@ STATIC_INLINE int put_fp_value(int val, uae_u32 opcode, uae_u16 extra)
 		and_l_ri(S2, 0x000000f0);
 		fldcw_m_indexed(S2, (uintptr) x86_fpucw);
 		fmovi_mr((uintptr) temp_fp, val);
+		mov_l_ri(S2, 0);
+		fldcw_m_indexed(S2, (uintptr) x86_fpucw);
 		delay;
 		mov_l_rm(S2, (uintptr) temp_fp);
 		writeword_clobber(ad, S2, S3);
