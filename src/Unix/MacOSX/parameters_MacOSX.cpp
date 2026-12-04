@@ -27,7 +27,7 @@ char *HostFilesys::getHomeFolder(char *buffer, unsigned int bufsize)
 	char *home = getenv("HOME");
 
 	if (home)
-		strncpy(buffer, home, bufsize);
+		safe_strncpy(buffer, home, bufsize);
 
 	return buffer;
 }

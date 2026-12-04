@@ -670,7 +670,19 @@ extern "C" char *win32_getcwd(char *buf, int size)
 	if (_wgetcwd(wbuf, MAX_PATH) == NULL)
 		return NULL;
 	name = win32_widechar_to_utf8(wbuf);
-	strncpy(buf, name, size);
+	if (name == NULL)
+	{
+		errno = ENOMEM;
+		return NULL;
+	}
+	// like getcwd(): fail rather than return a truncated path
+	if (size <= 0 || strlen(name) >= (size_t)size)
+	{
+		free(name);
+		errno = ERANGE;
+		return NULL;
+	}
+	strcpy(buf, name);
 	free(name);
 	return buf;
 }

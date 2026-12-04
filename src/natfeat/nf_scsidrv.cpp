@@ -133,8 +133,8 @@ bool SCSIDriver::check_mchg_udev()
 
 int32 SCSIDriver::check_device_file(Uint32 id)
 {
-	char device_file[16];
-	sprintf(device_file, "/dev/sg%d", id);
+	char device_file[32];
+	snprintf(device_file, sizeof(device_file), "/dev/sg%u", id);
 
 	if(!access(device_file, R_OK | W_OK))
 	{
@@ -161,8 +161,8 @@ int32 SCSIDriver::inquire_bus(Uint32 id)
 {
 	D(bug("scsidrv_inquire_bus: id=%d", id));
 
-	char device_file[16];
-	sprintf(device_file, "/dev/sg%d", id);
+	char device_file[32];
+	snprintf(device_file, sizeof(device_file), "/dev/sg%u", id);
 
 	while(!access(device_file, F_OK))
 	{
@@ -171,7 +171,7 @@ int32 SCSIDriver::inquire_bus(Uint32 id)
 			return id;
 		}
 
-		sprintf(device_file, "/dev/sg%d", ++id);
+		snprintf(device_file, sizeof(device_file), "/dev/sg%u", ++id);
 	}
 
 	return -1;
@@ -203,8 +203,8 @@ int32 SCSIDriver::Open(Uint32 handle, Uint32 id)
 	}
 #endif
 
-	char device_file[16];
-	sprintf(device_file, "/dev/sg%d", id);
+	char device_file[32];
+	snprintf(device_file, sizeof(device_file), "/dev/sg%u", id);
 	
 	int fd = ::open(device_file, O_RDWR | O_NONBLOCK);
 	if (fd < 0)

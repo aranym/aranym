@@ -2944,7 +2944,7 @@ int32 HostFs::xfs_native_init( int16 devnum, memptr mountpoint, memptr hostroot,
 		len -= 2;
 	}
 	strd2upath(fmountPoint, fmountPoint);
-	if (len > 0 && fmountPoint[len - 1] != '/')
+	if (len > 0 && len < sizeof(fmountPoint) - 1 && fmountPoint[len - 1] != '/')
 		strcat(fmountPoint, "/");
 	drv->mountPoint = strdup( fmountPoint );
 	
