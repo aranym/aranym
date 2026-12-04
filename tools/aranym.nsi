@@ -1,6 +1,11 @@
 ; ARAnyM Setup Script for NSIS
 ;
+!ifdef __FILEDIR__
+; NSIS 3: ${__FILE__} is just the file name
+!define SCRIPTDIR "${__FILEDIR__}"
+!else
 !searchreplace SCRIPTDIR "${__FILE__}" "aranym.nsi" ""
+!endif
 !addincludedir "${SCRIPTDIR}"
 !addincludedir ".."
 
@@ -40,8 +45,14 @@ InstType "Minimal"
 !define REG_UNINST_KEY "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${NAME}"
 
 ; The default installation directory
+; (define WIN64 when packaging 64-bit binaries)
+!ifdef WIN64
+InstallDir $PROGRAMFILES64\${NAME}
+; InstallDirRegKey would read the 32-bit registry view: see .onInit
+!else
 InstallDir $PROGRAMFILES\${NAME}
 InstallDirRegKey "${REG_ROOT}" "${REG_APP_PATH}" "InstallLocation"
+!endif
 
 ; Request application privileges for Windows Vista
 RequestExecutionLevel admin
@@ -57,6 +68,9 @@ RequestExecutionLevel admin
 !include "LogicLib.nsh"
 !include "Memento.nsh"
 !include "WordFunc.nsh"
+!ifdef WIN64
+!include "x64.nsh"
+!endif
 
 ;--------------------------------
 ;Version information
@@ -111,6 +125,18 @@ Function ".onInit"
   ${If} ${Silent}
     SetAutoClose true
   ${EndIf}
+!ifdef WIN64
+  ${IfNot} ${RunningX64}
+    MessageBox MB_OK|MB_ICONSTOP "This version of ${NAME} needs 64-bit Windows."
+    Abort
+  ${EndIf}
+  ; use the 64-bit registry view, and the previous installation directory
+  SetRegView 64
+  ReadRegStr $0 "${REG_ROOT}" "${REG_APP_PATH}" "InstallLocation"
+  ${If} $0 != ""
+    StrCpy $INSTDIR $0
+  ${EndIf}
+!endif
   ${MementoSectionRestore}
 FunctionEnd
 
@@ -320,6 +346,9 @@ Function "un.onInit"
   ${If} ${Silent}
     SetAutoClose true
   ${EndIf}
+!ifdef WIN64
+  SetRegView 64
+!endif
   Call un.InstallLogInit
 FunctionEnd
 

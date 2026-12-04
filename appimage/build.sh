@@ -4,14 +4,10 @@ top_srcdir=${top_srcdir:-`cd ..; pwd`}
 GLIBC_NEEDED=2.11
 STATIC_FILES=${top_srcdir}/appimage
 
-BINTRAY_USER="${BINTRAY_USER:-aranym}"
-BINTRAY_REPO_OWNER="${BINTRAY_REPO_OWNER:-$BINTRAY_USER}" # owner and user not always the same
-BINTRAY_REPO_NAME="${BINTRAY_REPO_NAME:-aranym-files}"
-BINTRAY_REPO="${BINTRAY_REPO_OWNER}/${BINTRAY_REPO_NAME}"
-
 case $CPU_TYPE in
 	x86_64) ARCH=x86_64 ;;
 	i[3456]86) ARCH=i686 ;;
+	aarch64 | arm64) ARCH=aarch64 ;;
 	arm*) ARCH=armhf ;;
 	*) echo "unsupported architecture $CPU_TYPE for AppImage" >&2; exit 1 ;;
 esac
@@ -49,28 +45,25 @@ do
 	
 	patch_usr
 	
-	if test -f usr/bin/aratapif; then
-		sudo chown root "usr/bin/aratapif"
-		sudo chgrp root "usr/bin/aratapif"
-		sudo chmod ug+s "usr/bin/aratapif"
-	fi
+	# no point in making aratapif suid root here: AppImages are
+	# mounted nosuid, so it would not get root privileges anyway
 	
 	get_desktopintegration "$LOWERAPP"
 
 # Go out of AppImage
 	cd ..
 
-	APPIMAGE=`echo $APP | tr ' ' '_'`
-	if test -n "$TRAVIS"; then
-		# invoked from travis build; depends on some variables set by .travis/build.sh
-		if $isrelease; then
-			APPIMAGE=${APPIMAGE}-${VERSION}-${CPU_TYPE}.AppImage
-		else
-			APPIMAGE=${APPIMAGE}-${VERSION}-${CPU_TYPE}-${SHORT_ID}.AppImage
-		fi
+	# SNAPSHOT_ID (e.g. the short commit id) marks snapshot builds
+	# (arch right after the name, so that the update pattern below
+	# for ARAnyM does not also match ARAnyM-MMU or ARAnyM-JIT)
+	APPNAME=`echo $APP | tr ' ' '_'`-${ARCH}
+	APPIMAGE=${APPNAME}-${VERSION}${SNAPSHOT_ID:+-$SNAPSHOT_ID}.AppImage
+	# AppImageUpdate looks for the newest file matching this name in
+	# the GitHub release given by UPDATE_RELEASE (if set)
+	if test -n "$UPDATE_REPO" && test -n "$UPDATE_RELEASE"; then
+		UPDATE_INFO="gh-releases-zsync|${UPDATE_REPO%%/*}|${UPDATE_REPO#*/}|${UPDATE_RELEASE}|${APPNAME}-*.AppImage.zsync"
 	else
-		# invoked from toplevel "make appimage"
-		APPIMAGE=${APPIMAGE}-${VERSION}-${CPU_TYPE}.AppImage
+		UPDATE_INFO=
 	fi
 	generate_type2_appimage
 done	

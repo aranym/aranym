@@ -1,0 +1,131 @@
+name: Build
+
+# Builds Linux, Windows and macOS binaries.
+# - push to master: the binaries replace those of the "snapshot" pre-release
+# - push of a release tag ARANYM_x_y_z: a draft release is created with them
+# - pull requests: build only (binaries are kept as workflow artifacts)
+
+on:
+  push:
+    branches: [master]
+    tags: ['ARANYM_*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UPDATE_REPO: ${{ github.repository }}
+  # AppImages update from the release they were published in
+  UPDATE_RELEASE: ${{ startsWith(github.ref, 'refs/tags/ARANYM_') && 'latest' || 'snapshot' }}
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # oldest supported Ubuntu, so the binaries run on older systems too
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-22.04-arm
+            arch: aarch64
+    name: Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            autoconf automake build-essential pkg-config \
+            libsdl2-dev libsdl2-image-dev libjpeg-dev zlib1g-dev \
+            libosmesa6-dev libgl1-mesa-dev libglu1-mesa-dev libx11-dev \
+            libusb-1.0-0-dev libudev-dev \
+            file desktop-file-utils zsync xz-utils
+      - name: Build
+        run: bash .github/scripts/build-linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: out/
+          if-no-files-found: error
+
+  windows:
+    name: Windows x86_64
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: C:\cygwin\bin\bash.exe --login -eo pipefail -o igncr '{0}'
+    env:
+      CHERE_INVOKING: 1  # keep the working directory in the login shell
+    steps:
+      - name: Keep LF line endings
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe") -and -not (Test-Path "$env:ProgramFiles\NSIS\makensis.exe")) {
+            choco install nsis -y --no-progress
+          }
+      - uses: cygwin/cygwin-install-action@v4
+        with:
+          packages: >-
+            autoconf automake make gcc-core gcc-g++ pkg-config git
+            libusb1.0-devel zlib-devel libjpeg-devel
+            mingw64-x86_64-SDL2 mingw64-x86_64-SDL2_image
+            zip
+      - name: Build
+        run: bash .github/scripts/build-windows.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x86_64
+          path: out/
+          if-no-files-found: error
+
+  macos:
+    name: macOS x86_64
+    # (Intel: arm64 runners often could not be acquired, and configure
+    # does not know arm64 macOS yet)
+    runs-on: macos-15-intel
+    # not yet proven on current macOS; don't let it block the other builds
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: brew install autoconf automake
+      - name: Build
+        run: bash .github/scripts/build-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-x86_64
+          path: out/
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: [linux, windows, macos]
+    # publish whatever was built, unless a required build failed
+    if: >-
+      !cancelled() && github.event_name == 'push' &&
+      needs.linux.result == 'success' && needs.windows.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out/
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/publish.sh out

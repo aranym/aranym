@@ -24,26 +24,16 @@ OPTIONS="-o Debug::NoLocking=1
 
 # Detect system architecture to know which binaries of AppImage tools
 # should be downloaded and used.
-case "$(uname -i)" in
+# (uname -i is "unknown" on Debian and derivatives, so use uname -m)
+case "$(uname -m)" in
   x86_64|amd64)
-#    echo "x86-64 system architecture"
     SYSTEM_ARCH="x86_64";;
   i?86)
-#    echo "x86 system architecture"
     SYSTEM_ARCH="i686";;
-#  arm*)
-#    echo "ARM system architecture"
-#    SYSTEM_ARCH="";;
-  unknown)
-#         uname -i not answer on debian, then:
-    case "$(uname -m)" in
-      x86_64|amd64)
-#        echo "x86-64 system architecture"
-        SYSTEM_ARCH="x86_64";;
-      i?86)
-#        echo "x86 system architecture"
-        SYSTEM_ARCH="i686";;
-    esac ;;
+  aarch64|arm64)
+    SYSTEM_ARCH="aarch64";;
+  armv7*|armhf)
+    SYSTEM_ARCH="armhf";;
   *)
     echo "Unsupported system architecture"
     exit 1;;
@@ -189,35 +179,20 @@ generate_appimage()
 # Generate AppImage type 2
 generate_type2_appimage()
 {
-  # Get the ID of the last successful build on Travis CI
-  # ID=$(wget -q https://api.travis-ci.org/repos/AppImage/appimagetool/builds -O - | head -n 1 | sed -e 's|}|\n|g' | grep '"result":0' | head -n 1 | sed -e 's|,|\n|g' | grep '"id"' | cut -d ":" -f 2)
-  # Get the transfer.sh URL from the logfile of the last successful build on Travis CI
-  # Only Travis knows why build ID and job ID don't match and why the above doesn't give both...
-  # URL=$(wget -q "https://s3.amazonaws.com/archive.travis-ci.org/jobs/$((ID+1))/log.txt" -O - | grep "https://transfer.sh/.*/appimagetool" | tail -n 1 | sed -e 's|\r||g')
-  # if [ -z "$URL" ] ; then
-  #   URL=$(wget -q "https://s3.amazonaws.com/archive.travis-ci.org/jobs/$((ID+2))/log.txt" -O - | grep "https://transfer.sh/.*/appimagetool" | tail -n 1 | sed -e 's|\r||g')
-  # fi
-  URL="https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-${SYSTEM_ARCH}.AppImage"
-  wget -c "$URL" -O appimagetool
+  URL="https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${SYSTEM_ARCH}.AppImage"
+  test -x appimagetool || wget -c "$URL" -O appimagetool || exit 1
   chmod a+x ./appimagetool
-  test -f appimagetool || exit 1
+  # works without FUSE too (e.g. in containers and CI)
+  export APPIMAGE_EXTRACT_AND_RUN=1
   set +x
   GLIBC_NEEDED=${GLIBC_NEEDED:=$(glibc_needed)}
   TARGET_ARCH=${ARCH:-$SYSTEM_ARCH}
   if test -z "$APPIMAGE"; then
   	APPIMAGE=`echo $APP | tr ' ' '_'`${VERSION}.glibc$GLIBC_NEEDED-${TARGET_ARCH}.AppImage
   fi
-  if ( [ ! -z "$KEY" ] ) && ( ! -z "$TRAVIS" ) ; then
-    wget https://github.com/AppImage/AppImageKit/files/584665/data.zip -O data.tar.gz.gpg
-    ( set +x ; echo $KEY | gpg2 --batch --passphrase-fd 0 --no-tty --skip-verify --output data.tar.gz --decrypt data.tar.gz.gpg )
-    tar xf data.tar.gz
-    sudo chown -R $USER .gnu*
-    mv $HOME/.gnu* $HOME/.gnu_old ; mv .gnu* $HOME/
-    ./appimagetool -n -s --bintray-user $BINTRAY_REPO_OWNER --bintray-repo $BINTRAY_REPO -v "./${APP}.AppDir/" "$APPIMAGE" || exit 1
-  else
-    ./appimagetool -n --bintray-user $BINTRAY_REPO_OWNER --bintray-repo $BINTRAY_REPO -v "./${APP}.AppDir/" "$APPIMAGE" || exit 1
-  fi
-  set -x
+  # UPDATE_INFO (e.g. "gh-releases-zsync|owner|repo|tag|ARAnyM-*.AppImage.zsync")
+  # is embedded for AppImageUpdate; appimagetool then also writes a .zsync file
+  ARCH="$TARGET_ARCH" ./appimagetool -n ${UPDATE_INFO:+-u "$UPDATE_INFO"} -v "./${APP}.AppDir/" "$APPIMAGE" || exit 1
   OUT=${OUT:-../out}
   mkdir -p "${OUT}" || true
   mv *.AppImage* "${OUT}"
