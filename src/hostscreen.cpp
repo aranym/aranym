@@ -877,6 +877,37 @@ SDL_bool HostScreen::grabMouse(SDL_bool grab)
 		hideMouse(SDL_FALSE);
 	}
 
+#if SDL_VERSION_ATLEAST(2, 0, 0)
+	// While the mouse is grabbed, use SDL relative mouse mode. A plain
+	// window grab only confines the host cursor, so once it hits a window
+	// edge no more deltas are delivered and the guest pointer stalls
+	// before reaching the edge of the guest screen (the "mouse in jail"
+	// effect). Relative mode delivers mouse motion independent of the
+	// host cursor position.
+	if (grab) {
+		if (!SDL_GetRelativeMouseMode()) {
+#ifdef SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE
+			// preserve the user's system pointer speed/acceleration
+			SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "1");
+#endif
+			// The system scale hint has no effect on X11, where relative
+			// mode reports raw (unaccelerated) XInput2 motion, so the guest
+			// pointer would move at a different speed than the desktop
+			// pointer (very noticeable on touchpads). Use warp-based
+			// relative mode there: the hidden host cursor is kept centered
+			// and deltas are taken from the accelerated cursor motion.
+			if (SDL_IsVideoDriver("x11"))
+				SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_MODE_WARP, "1");
+			if (SDL_SetRelativeMouseMode(SDL_TRUE) != 0) {
+				D(bug("SDL relative mouse mode not available: %s", SDL_GetError()));
+			}
+		}
+	}
+	else if (SDL_GetRelativeMouseMode()) {
+		SDL_SetRelativeMouseMode(SDL_FALSE);
+	}
+#endif
+
 	// show hint in the window caption
 	if (SDL_GetWindowGrab(window))
 	{
@@ -913,6 +944,12 @@ void HostScreen::grabTheMouse()
 #endif
 	hideMouse(SDL_TRUE);
 	grabMouse(SDL_TRUE);
+#if SDL_VERSION_ATLEAST(2, 0, 0)
+	// in relative mode the host cursor position is meaningless
+	// (SDL may have warped it to the window center)
+	if (SDL_GetRelativeMouseMode())
+		return;
+#endif
 	RestoreAtariMouseCursorPosition();
 }
 
