@@ -409,19 +409,21 @@ void IKBD::MergeMousePacket(int *relx, int *rely, int buttons)
 		return;
 
 	/* Check mouse packet header */
-	if ((inbuffer[mouse_inwrite]<=0xf8) && (inbuffer[mouse_inwrite]>=0xfb))
+	if ((inbuffer[mouse_inwrite]<0xf8) || (inbuffer[mouse_inwrite]>0xfb))
 		return;
 
 	/* Check if same buttons are pressed */
 	if (inbuffer[mouse_inwrite] != (0xf8 | (buttons & 3)))
 		return;
 
-	/* Check if distances are not too far */
-	distx = *relx + inbuffer[(mouse_inwrite+1) & (inbufferlen-1)];
+	/* Check if distances are not too far (deltas are signed bytes,
+	   and the stored Y delta is already negated if the axis is reversed) */
+	distx = *relx + (int8)inbuffer[(mouse_inwrite+1) & (inbufferlen-1)];
 	if (abs(distx) > MOUSE_DELTA_MAX)
 		return;
 
-	disty = *rely + inbuffer[(mouse_inwrite+2) & (inbufferlen-1)];
+	int prevy = (int8)inbuffer[(mouse_inwrite+2) & (inbufferlen-1)];
+	disty = *rely + (yaxis_reversed ? -prevy : prevy);
 	if (abs(disty) > MOUSE_DELTA_MAX)
 		return;
 
