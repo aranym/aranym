@@ -1,0 +1,62 @@
+# example of ARAnyM keymap file (by default stored in $HOME/.aranym/keymap,
+# next to the config file)
+#
+# The keymap file is optional. It changes which Atari key a host key
+# produces, overriding ARAnyM's built-in keyboard mapping. It is only
+# supported by builds using SDL2. The file is read at startup and read
+# again on an Atari reset if it has changed, so changes can be tried
+# without restarting.
+#
+# One mapping per line:
+#
+#   <SDL scancode>,<Atari scancode>
+#
+# The SDL scancode identifies the physical host key, independent of the
+# keyboard layout. It can be a number or the key's SDL name, e.g.
+# "Left Shift", "F13" or "Keypad 7". When you press a key that ARAnyM does
+# not map, it prints a message like this, showing the number and the name:
+#
+#   keycode: 1073741907 (0x40000053), scancode 83 (0x53 'Numlock'), ...
+#
+# The Atari scancode is the key code the Atari sees (1..127). See the list
+# of common keys below, or http://tho-otto.de/keyboards/ for all of them.
+#
+# Numbers can be decimal or hexadecimal with a 0x prefix. A value starting
+# with a digit is always taken as a number, so the "1" key is 30, not 1.
+# Everything after '#' or ';' is a comment, so the keys named "#", ";" and
+# "," must be given by number. Invalid lines are reported and skipped.
+#
+# ARAnyM hotkeys take precedence over this file. A key that is used as a
+# hotkey (see [HOTKEYS] in the config file; on Linux PrintScreen, ScrollLock
+# and Pause are hotkeys by default) must be freed there first, e.g. by
+# setting "Screenshot =" to an empty value. ARAnyM warns about such keys.
+#
+# Common Atari scancodes:
+#   0x01 Esc        0x1d Control    0x2a Left Shift   0x36 Right Shift
+#   0x38 Alternate  0x3a CapsLock   0x3b..0x44 F1..F10
+#   0x47 ClrHome    0x48 Up         0x4b Left         0x4d Right
+#   0x50 Down       0x52 Insert     0x53 Delete
+#   0x61 Undo       0x62 Help       0x60 '<>' key next to Left Shift
+#   0x63 Keypad (   0x64 Keypad )   0x4c AltGr (Milan)
+#
+# Examples (remove the leading '#' to use them):
+
+# use F13..F16 of a wide keyboard for Insert, Help, Undo and Help
+#F13,0x52
+#F14,0x62
+#F15,0x61
+#F16,0x62
+
+# the same keys given by number (hexadecimal and decimal)
+#0x68,0x52
+#105,0x62
+
+# PrintScreen and ScrollLock, which have no Atari counterpart. On Linux
+# they are the Screenshot and Fullscreen hotkeys by default, so first set
+# "Screenshot =" and "Fullscreen =" in [HOTKEYS] of the config file
+#PrintScreen,0x52
+#ScrollLock,0x62
+
+# swap CapsLock and Left Control
+#CapsLock,0x1d
+#Left Ctrl,0x3a

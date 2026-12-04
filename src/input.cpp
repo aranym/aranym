@@ -197,6 +197,110 @@ static SDL_Cursor *init_empty_cursor()
 	return SDL_CreateCursor(data, mask, 16, 16, 0, 0);
 }
 
+#if SDL_VERSION_ATLEAST(2, 0, 0)
+/*
+ * Optional user keymap file (ARANYMKEYMAP, next to the config file).
+ * It overrides the built-in mapping of SDL2 scancodes to Atari scancodes.
+ * One mapping per line:
+ *
+ *   <SDL scancode>,<Atari scancode>    ; comment
+ *
+ * Numbers may be decimal or hexadecimal (0x prefix). The SDL scancode may
+ * also be a name as returned by SDL_GetScancodeName() (and shown in the
+ * "is not mapped" message), e.g. "Left Shift" or "F13". A value starting
+ * with a digit is always taken as a number. Text after '#' or ';' is
+ * ignored, so the keys named "#", ";" and "," must be given by number.
+ */
+static uint8 keymapSDL2Atari[SDL_NUM_SCANCODES];
+
+static char *trim_spaces(char *s)
+{
+	while (isspace((unsigned char)*s))
+		s++;
+	char *end = s + strlen(s);
+	while (end > s && isspace((unsigned char)end[-1]))
+		*--end = '\0';
+	return s;
+}
+
+static long parse_number(const char *s)
+{
+	char *end;
+	long val = strtol(s, &end, 0);
+	return (end == s || *end) ? -1 : val;
+}
+
+static void load_keymap()
+{
+	static time_t loaded_mtime = (time_t)-1;	// -1 = not loaded yet, 0 = no file
+
+	char filename[512];
+	getConfFilename(ARANYMKEYMAP, filename, sizeof(filename));
+
+	// TOS executes RESET while booting: reload only if the file changed
+	struct stat st;
+	time_t mtime = stat(filename, &st) == 0 ? st.st_mtime : 0;
+	if (mtime == loaded_mtime)
+		return;
+	loaded_mtime = mtime;
+
+	memset(keymapSDL2Atari, 0, sizeof(keymapSDL2Atari));
+	FILE *f = mtime ? fopen(filename, "r") : NULL;
+	if (f == NULL) {
+		D(bug("No keymap file '%s'", filename));
+		return;
+	}
+
+	char line[256];
+	int lineno = 0, count = 0;
+	while (fgets(line, sizeof(line), f)) {
+		lineno++;
+		line[strcspn(line, "#;\r\n")] = '\0';
+		char *sdl_str = trim_spaces(line);
+		if (*sdl_str == '\0')
+			continue;
+
+		char *comma = strchr(sdl_str, ',');
+		if (comma == NULL) {
+			bug("%s:%d: expected '<SDL scancode>,<Atari scancode>'", filename, lineno);
+			continue;
+		}
+		*comma = '\0';
+		sdl_str = trim_spaces(sdl_str);
+		char *atari_str = trim_spaces(comma + 1);
+
+		long sdl_code = isdigit((unsigned char)*sdl_str)
+			? parse_number(sdl_str)
+			: (long)SDL_GetScancodeFromName(sdl_str);
+		if (sdl_code <= SDL_SCANCODE_UNKNOWN || sdl_code >= SDL_NUM_SCANCODES) {
+			bug("%s:%d: unknown SDL scancode '%s'", filename, lineno, sdl_str);
+			continue;
+		}
+		long atari_code = parse_number(atari_str);
+		if (atari_code <= 0 || atari_code >= 0x80) {
+			bug("%s:%d: invalid Atari scancode '%s'", filename, lineno, atari_str);
+			continue;
+		}
+
+		// hotkeys are checked first, so warn about mappings they hide
+		static const char * const hotkey_names[] = {
+			"", "Setup", "Quit", "Reboot", "ColdReboot", "Debug",
+			"Ungrab", "Fullscreen", "Screenshot", "Sound"
+		};
+		HOTKEY hotkey = check_hotkey(0, SDL_GetKeyFromScancode((SDL_Scancode)sdl_code));
+		if (hotkey != HOTKEY_none && (unsigned)hotkey < sizeof(hotkey_names) / sizeof(hotkey_names[0]))
+			bug("%s:%d: '%s' is the %s hotkey, which takes precedence; clear %s in [HOTKEYS] to use this mapping",
+				filename, lineno, sdl_str, hotkey_names[hotkey], hotkey_names[hotkey]);
+
+		D(bug("keymap: SDL %ld (%s) -> Atari $%02lx", sdl_code, SDL_GetScancodeName((SDL_Scancode)sdl_code), atari_code));
+		keymapSDL2Atari[sdl_code] = (uint8)atari_code;
+		count++;
+	}
+	fclose(f);
+	infoprint("Loaded %d key mappings from '%s'", count, filename);
+}
+#endif
+
 
 #if SDL_VERSION_ATLEAST(2, 0, 0)
 static int SDLCALL event_filter(void * /* userdata */, SDL_Event *event)
@@ -238,6 +342,7 @@ void InputInit()
 	SDL_EventState(SDL_SYSWMEVENT, SDL_ENABLE);
 #if SDL_VERSION_ATLEAST(2, 0, 0)
 	SDL_SetEventFilter(event_filter, NULL);
+	load_keymap();
 #else
 	SDL_SetEventFilter(event_filter);
 #endif
@@ -248,6 +353,10 @@ void InputReset()
 	// FIXME: add? InputInit();
 	// FIXME: how??? capslockState (detect)
 	host->video->CapslockState((SDL_GetModState() & KMOD_CAPS) != 0);
+#if SDL_VERSION_ATLEAST(2, 0, 0)
+	// reload, so that changes to the keymap file apply after an Atari reset
+	load_keymap();
+#endif
 }
 
 void InputExit()
@@ -469,6 +578,10 @@ static int keysymToAtari(SDL_Keysym *keysym)
 	unsigned int scancode = 0;
 
 #if SDL_VERSION_ATLEAST(2, 0, 0)
+	// user keymap overrides the built-in table
+	if ((unsigned int) keysym->scancode < SDL_NUM_SCANCODES)
+		scancode = keymapSDL2Atari[keysym->scancode];
+	if (scancode == 0)
 	switch( (unsigned int) keysym->scancode)
 	{
 		case SDL_SCANCODE_ESCAPE: scancode = 0x01; break;
@@ -514,6 +627,7 @@ static int keysymToAtari(SDL_Keysym *keysym)
 		case SDL_SCANCODE_GRAVE: scancode = 0x29; break;
 		case SDL_SCANCODE_LSHIFT: scancode = 0x2a; break;
 		case SDL_SCANCODE_BACKSLASH: scancode = 0x2b; break;
+		case SDL_SCANCODE_NONUSHASH: scancode = 0x2b; break;
 		case SDL_SCANCODE_Z: scancode = 0x2c; break;
 		case SDL_SCANCODE_X: scancode = 0x2d; break;
 		case SDL_SCANCODE_C: scancode = 0x2e; break;
@@ -541,6 +655,8 @@ static int keysymToAtari(SDL_Keysym *keysym)
 		case SDL_SCANCODE_F10: scancode = 0x44; break;
 
 		case SDL_SCANCODE_NONUSBACKSLASH: scancode = 0x60; break;
+		case SDL_SCANCODE_UNDO: scancode = 0x61; break;
+		case SDL_SCANCODE_HELP: scancode = 0x62; break;
 		case SDL_SCANCODE_KP_LEFTPAREN: scancode = 0x63; break;
 		case SDL_SCANCODE_KP_RIGHTPAREN: scancode = 0x64; break;
 		
@@ -625,10 +741,17 @@ static int keysymToAtari(SDL_Keysym *keysym)
 #endif
 
 	if (scancode == 0 && keysym->scancode != 0)
+#if SDL_VERSION_ATLEAST(2, 0, 0)
+		bug("keycode: %d (0x%x), scancode %d (0x%x '%s'), keysym '%s' is not mapped",
+			keysym->sym, keysym->sym,
+			keysym->scancode, keysym->scancode, SDL_GetScancodeName(keysym->scancode),
+			SDL_GetKeyName(keysym->sym));
+#else
 		bug("keycode: %d (0x%x), scancode %d (0x%x), keysym '%s' is not mapped",
 			keysym->sym, keysym->sym,
 			keysym->scancode, keysym->scancode,
 			SDL_GetKeyName(keysym->sym));
+#endif
 	keysym->scancode = SDL_Scancode(scancode);
 	return scancode;
 }
