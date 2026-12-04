@@ -3,8 +3,13 @@
 
 #if defined(ENABLE_OPENGL)
 
-/* on Cygwin we need the WIN32 version of the api */
-#ifdef __CYGWIN__
+/*
+ * on 32-bit Cygwin we need the WIN32 version of the api (for its
+ * __stdcall APIENTRY). Not on 64-bit, where there is just one calling
+ * convention, and where pretending to be MinGW makes its 64-bit time_t
+ * clash with Cygwin's.
+ */
+#if defined(__CYGWIN__) && !defined(__x86_64__)
 #  include <wchar.h>
 #  define __WIN32__ 1
 #  define _WIN32 1
@@ -16,6 +21,11 @@
 #  undef __CYGWIN__
 #  define __cygwin_undefined_here
 #  define __STRALIGN_H_ 1
+#elif defined(__CYGWIN__)
+/* GL/glu.h of w32api uses CALLBACK from windows.h, which is empty on x86_64 */
+#  ifndef CALLBACK
+#    define CALLBACK
+#  endif
 #endif
 
 #define GL_GLEXT_LEGACY
