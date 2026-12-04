@@ -51,7 +51,6 @@ uint32 DebugPrintf::debugprintf(FILE *f, memptr fmt, uint32 param)
 	uint32 len = 0;
 	
 	int width;
-	int long_flag;
 	
 	int   i_arg;
 	long  l_arg;
@@ -66,7 +65,6 @@ uint32 DebugPrintf::debugprintf(FILE *f, memptr fmt, uint32 param)
 		
 		c = ReadNFInt8(fmt++);
 		width = 0;
-		long_flag = 0;
 		fill_char = ' ';
 		
 		if (c == '0') {
@@ -80,11 +78,9 @@ uint32 DebugPrintf::debugprintf(FILE *f, memptr fmt, uint32 param)
 			c = ReadNFInt8(fmt++);
 		}
 		
+		// all arguments are 32 bits wide, so 'l' changes nothing: skip it
 		if (c == 'l' || c == 'L')
-		{
-			long_flag = 1;
 			c = ReadNFInt8(fmt++);
-		}
 		
 		if (!c) break;
 		
@@ -110,11 +106,8 @@ uint32 DebugPrintf::debugprintf(FILE *f, memptr fmt, uint32 param)
 			case 'i':
 			case 'd':
 			{
-				if (long_flag)
-					l_arg = (long)getParameter(param++);
-				else
-					l_arg = (int)getParameter(param++);
-				
+				l_arg = (int32)getParameter(param++);
+
 				if (l_arg < 0)
 				{
 					len += PUTC (f, '-', 1);
@@ -127,42 +120,22 @@ uint32 DebugPrintf::debugprintf(FILE *f, memptr fmt, uint32 param)
 			}
 			case 'o':
 			{
-				if (long_flag)
-					l_arg = (long)getParameter(param++);
-				else
-					l_arg = (unsigned int)getParameter(param++);
-				
-				len += PUTL (f, l_arg, 8, width, fill_char);
+				len += PUTL (f, getParameter(param++), 8, width, fill_char);
 				break;
 			}
 			case 'x':
 			{
-				if (long_flag)
-					l_arg = (long)getParameter(param++);
-				else
-					l_arg = (unsigned int)getParameter(param++);
-				
-				len += PUTL (f, l_arg, 16, width, fill_char);
+				len += PUTL (f, getParameter(param++), 16, width, fill_char);
 				break;
 			}
 			case 'b':
 			{
-				if (long_flag)
-					l_arg = (long)getParameter(param++);
-				else
-					l_arg = (unsigned int)getParameter(param++);
-				
-				len += PUTL (f, l_arg, 2, width, fill_char);
+				len += PUTL (f, getParameter(param++), 2, width, fill_char);
 				break;
 			}
 			case 'u':
 			{
-				if (long_flag)
-					l_arg = (long)getParameter(param++);
-				else
-					l_arg = (unsigned int)getParameter(param++);
-				
-				len += PUTL (f, l_arg, 10, width, fill_char);
+				len += PUTL (f, getParameter(param++), 10, width, fill_char);
 				break;
 			}
 		}
