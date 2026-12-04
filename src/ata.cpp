@@ -2219,24 +2219,11 @@ void bx_hard_drive_c::write(Bit32u address, Bit32u value, unsigned io_len)
 			}
 			break;
 
-		case 0xc6:						// SET MULTIPLE MODE (mch)
-			if (BX_SELECTED_CONTROLLER(channel).sector_count != 128 &&
-				BX_SELECTED_CONTROLLER(channel).sector_count != 64 &&
-				BX_SELECTED_CONTROLLER(channel).sector_count != 32 &&
-				BX_SELECTED_CONTROLLER(channel).sector_count != 16 &&
-				BX_SELECTED_CONTROLLER(channel).sector_count != 8 &&
-				BX_SELECTED_CONTROLLER(channel).sector_count != 4 && BX_SELECTED_CONTROLLER(channel).sector_count != 2)
-				command_aborted(channel, value);
-
-			if (!BX_SELECTED_IS_HD(channel))
-				panicbug("set multiple mode issued to non-disk");
-
-			BX_SELECTED_CONTROLLER(channel).sectors_per_block = BX_SELECTED_CONTROLLER(channel).sector_count;
-			BX_SELECTED_CONTROLLER(channel).status.busy = 0;
-			BX_SELECTED_CONTROLLER(channel).status.drive_ready = 1;
-			BX_SELECTED_CONTROLLER(channel).status.write_fault = 0;
-			BX_SELECTED_CONTROLLER(channel).status.drq = 0;
-			BX_SELECTED_CONTROLLER(channel).status.err = 0;
+		case 0xc6:						// SET MULTIPLE MODE
+			// READ/WRITE MULTIPLE (0xC4/0xC5) are not implemented, and IDENTIFY
+			// says so (word 47 = 0). Accepting this command made drivers such
+			// as CBHD use them anyway, so reject it like a real drive would.
+			command_aborted(channel, value);
 			break;
 
 			// ATAPI commands
