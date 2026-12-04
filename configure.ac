@@ -532,7 +532,9 @@ case "$host_os" in
 		ARANYM_CHECK_FRAMEWORK(CoreFoundation, [#include <CoreFoundation/CoreFoundation.h>])
 		ARANYM_CHECK_FRAMEWORK(IOKit, [#include <IOKit/IOKitLib.h>])
 		ARANYM_CHECK_FRAMEWORK(Security, [#include <Security/Security.h>])
-		        
+		dnl and link them (only the Xcode project did so far)
+		LIBS="$LIBS $AppKit_LIBS $CoreFoundation_LIBS $IOKit_LIBS $Security_LIBS"
+
         dnl We (Mac OS X target) don't want to use PKG_CONFIG even if it exists (e.g. in /opt)
         PKG_CONFIG=""
         
@@ -1972,7 +1974,7 @@ if [[ "$WANT_LILO" = "yes" -o "$WANT_NETBSD" = "yes" ]]; then
 
 	# Fallback to autoconf (helps in Ubuntu 10.04 LTS)
 	if test "$have_zlib" = "no"; then
-		AC_CHECK_LIB(z, gzopen, [have_zlib=yes], [have_zlib=no])
+		AC_CHECK_LIB(z, gzopen, [have_zlib=yes; ZLIB_LIBS=-lz], [have_zlib=no])
 	fi
 
 	if test "$have_zlib" = "yes"; then

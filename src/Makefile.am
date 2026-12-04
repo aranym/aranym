@@ -18,6 +18,12 @@ endif
 CFLAGS_NOWARN = $(DBGSP) $(ARCHFLAGS) $(SDL_CFLAGS) $(ZLIB_CFLAGS) $(DISASM_CFLAGS)
 AM_CFLAGS = $(CFLAGS_NOWARN) $(WFLAGS)
 AM_CXXFLAGS = $(CFLAGS_NOWARN) $(WFLAGS)
+AM_OBJCFLAGS = $(CFLAGS_NOWARN) $(WFLAGS)
+
+# the macOS sources *.M are Objective-C++, which automake only knows as *.mm
+SUFFIXES = .M
+.M.o:
+	$(AM_V_CXX)$(CXX) -x objective-c++ $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o $@ $<
 AM_LDFLAGS = $(ARCHFLAGS)
 
 LIBS = @LIBS@ $(SDL_LIBS) $(JPEG_LIBS) $(ZLIB_LIBS) $(DISASM_LIBS)
@@ -269,8 +275,6 @@ aranym_SOURCES += \
 	Unix/darwin/SDLHotkeysRefresh.M \
 	Unix/MacOSX/fd_trans.c Unix/MacOSX/fd_trans.h \
 	Unix/MacOSX/ethernet_macosx.cpp Unix/MacOSX/ethernet_macosx.h \
-	Unix/darwin/MachServer.c \
-	Unix/darwin/MachUser.c \
 	$(empty)
 endif
 else
@@ -427,7 +431,16 @@ if CPU_TYPE_x86
 aranym_SOURCES += Unix/darwin/sigsegv_darwin_x86.cpp
 endif
 if CPU_TYPE_x86_64
-aranym_SOURCES += Unix/darwin/sigsegv_darwin_x86.cpp
+# the Mach exception server, which only the handler uses
+aranym_SOURCES += Unix/darwin/sigsegv_darwin_x86.cpp \
+	Unix/darwin/MachServer.c Unix/darwin/MachUser.c
+# MachServer.c and MachUser.c include these; generate them from the SDK's
+# mach_exc.defs with mig, as gen_machfiles.sh does for Xcode
+BUILT_SOURCES = mach_excServer.c mach_excUser.c mach_exc.h
+mach_excUser.c mach_exc.h: mach_excServer.c
+mach_excServer.c:
+	sdk=`xcrun --show-sdk-path 2>/dev/null`; \
+	mig -v "$$sdk/usr/include/mach/mach_exc.defs"
 endif
 endif
 if OS_TYPE_cygwin
@@ -639,4 +652,4 @@ m68kdisasm: disasm-main.cpp disasm-glue.cpp disasm-builtin.cpp
 cdromtest: $(srcdir)/cdromtest.cpp $(srcdir)/natfeat/nfcdrom.cpp $(srcdir)/natfeat/nfcdrom_sdl.cpp $(srcdir)/natfeat/nfcdrom_linux.cpp $(srcdir)/natfeat/nfcdrom_win32.cpp
 	$(AM_V_CC)$(CXX) $(LDFLAGS) $(CXXFLAGS) $(CPPFLAGS) $(DEFS) $(WFLAGS) $(CFLAGS) $(ARCHFLAGS) -o $@ $(srcdir)/cdromtest.cpp $(LIBS)
 
-CLEANFILES = cdromtest$(EXEEXT) m68kdisasm$(EXEEXT)
+CLEANFILES = cdromtest$(EXEEXT) m68kdisasm$(EXEEXT) $(BUILT_SOURCES)
