@@ -174,9 +174,6 @@ relpath2cookie(struct proc *p, fcookie *relto, const char *path, char *lastname,
 	if (!path)
 		return ENOTDIR;
 
-	if (*path == '\0')
-		return ENOENT;
-
 	if (!lastname)
 	{
 		dolast = 1;
