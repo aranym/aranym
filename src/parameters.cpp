@@ -984,6 +984,8 @@ static void presave_disk()
 
 struct Config_Tag arafs_conf[]={
 	{ "symlinks", String_Tag, &bx_options.aranymfs.symlinks, sizeof(bx_options.aranymfs.symlinks), 0},
+	{ "UID", Int_Tag, &bx_options.aranymfs.uid, 0, 0},
+	{ "GID", Int_Tag, &bx_options.aranymfs.gid, 0, 0},
 	HOSTFS_ENTRY("A", 0),
 	HOSTFS_ENTRY("B", 1),
 	HOSTFS_ENTRY("C", 2),
@@ -1022,6 +1024,8 @@ struct Config_Tag arafs_conf[]={
 static void preset_arafs()
 {
 	strcpy(bx_options.aranymfs.symlinks, "posix");
+	bx_options.aranymfs.uid = -1;
+	bx_options.aranymfs.gid = -1;
 	for(int i=0; i < HOSTFS_MAX_DRIVES; i++) {
 		bx_options.aranymfs.drive[i].rootPath[0] = '\0';
 		bx_options.aranymfs.drive[i].configPath[0] = '\0';

@@ -153,6 +153,12 @@ ReadOnly = No
 # Format: GEMDOS drive = host path
 # Range: A-Z
 [HOSTFS]
+# Owner (UID) and group (GID) that the files of all the host drives below
+# show on the Atari side, e.g. 0 for root in FreeMiNT. -1 (the default)
+# shows the owner and group of the files on the host.
+UID = -1
+GID = -1
+
 A = 
 B = 
 C = 

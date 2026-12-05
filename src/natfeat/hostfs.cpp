@@ -2007,6 +2007,21 @@ int32 HostFs::xfs_rewinddir( XfsDir *dirh )
 	return TOS_E_OK;
 }
 
+/*
+ * The owner and group of the host files mean nothing on the Atari side
+ * (on Windows, cygwin even derives them from the account SIDs), so
+ * [HOSTFS] UID and GID can override them for all files (#75).
+ */
+static uint32 atariUid(uid_t uid)
+{
+	return bx_options.aranymfs.uid >= 0 ? (uint32)bx_options.aranymfs.uid : (uint32)uid;
+}
+
+static uint32 atariGid(gid_t gid)
+{
+	return bx_options.aranymfs.gid >= 0 ? (uint32)bx_options.aranymfs.gid : (uint32)gid;
+}
+
 int32 HostFs::host_stat64( XfsCookie *fc, const char *fpathName, struct stat *statBuf ) {
 
 	(void) fc;
@@ -2026,8 +2041,8 @@ void HostFs::convert_to_xattr( ExtDrive *drv, const struct stat *statBuf, memptr
 
 	/* UWORD reserved1 */  WriteInt16( xattrp +	 8, 0 );
 	/* UWORD nlink	   */  WriteInt16( xattrp + 10, statBuf->st_nlink );
-	/* UWORD uid	   */  WriteInt16( xattrp + 12, statBuf->st_uid );	 // FIXME: this is Linux's one
-	/* UWORD gid	   */  WriteInt16( xattrp + 14, statBuf->st_gid );	 // FIXME: this is Linux's one
+	/* UWORD uid	   */  WriteInt16( xattrp + 12, atariUid(statBuf->st_uid) );
+	/* UWORD gid	   */  WriteInt16( xattrp + 14, atariGid(statBuf->st_gid) );
 	if ((uint64)statBuf->st_size >= 0x100000000ULL)
 	/* LONG	 size	   */  WriteInt32( xattrp + 16, 0xFFFFFFFFUL);
 	else
@@ -2108,8 +2123,8 @@ void HostFs::convert_to_stat64( ExtDrive *drv, const struct stat *statBuf, mempt
 	/* ULONG    ino	   */  WriteInt32( statp +  8, statBuf->st_ino ); // FIXME: this is Linux's one
 	/* ULONG    mode   */  WriteInt32( statp + 12, modeHost2Mint(statBuf->st_mode) ); // FIXME: convert???
 	/* ULONG    nlink  */  WriteInt32( statp + 16, statBuf->st_nlink );
-	/* ULONG    uid	   */  WriteInt32( statp + 20, statBuf->st_uid ); // FIXME: this is Linux's one
-	/* ULONG    gid	   */  WriteInt32( statp + 24, statBuf->st_gid ); // FIXME: this is Linux's one
+	/* ULONG    uid	   */  WriteInt32( statp + 20, atariUid(statBuf->st_uid) );
+	/* ULONG    gid	   */  WriteInt32( statp + 24, atariGid(statBuf->st_gid) );
 	/* LLONG    rdev   */  WriteInt64( statp + 28, statBuf->st_rdev ); // FIXME: this is Linux's one
 
 	/*    atime   */ WriteInt64( statp + 36,   statBuf->st_atime );

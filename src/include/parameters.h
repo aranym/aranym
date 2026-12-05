@@ -69,6 +69,8 @@ typedef struct {
 } bx_aranymfs_drive_t;
 typedef struct {
 	char symlinks[20];
+	int uid;	// owner reported to the Atari side, -1 = the host's
+	int gid;	// group reported to the Atari side, -1 = the host's
 	bx_aranymfs_drive_t drive[HOSTFS_MAX_DRIVES];
 } bx_aranymfs_options_t;
 
