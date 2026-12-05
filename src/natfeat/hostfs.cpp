@@ -1272,6 +1272,52 @@ int32 HostFs::xfs_readlabel(XfsCookie * dir, memptr buff, int16 len) {
 }
 
 
+/*
+ * On cygwin, the paths of the hostfs are in Windows syntax (C:/...), so
+ * that the users can give them that way. But cygwin handles all such
+ * paths as if they were mounted "noacl": it then only fakes the POSIX
+ * permissions in stat(), and chmod(), open() and mkdir() change only the
+ * read-only attribute. So use a posix path for those calls (#22, #112).
+ */
+#ifdef __CYGWIN__
+static int cyg_lstat(const char *fpathName, struct stat *statBuf)
+{
+	char path[1024];
+
+	safe_strncpy(path, fpathName, sizeof(path));
+	return lstat(cygwin_path_to_posix(path, sizeof(path)), statBuf);
+}
+
+static int cyg_chmod(const char *fpathName, mode_t mode)
+{
+	char path[1024];
+
+	safe_strncpy(path, fpathName, sizeof(path));
+	return chmod(cygwin_path_to_posix(path, sizeof(path)), mode);
+}
+
+static int cyg_creat(const char *fpathName, int flags, mode_t mode)
+{
+	char path[1024];
+
+	safe_strncpy(path, fpathName, sizeof(path));
+	return open(cygwin_path_to_posix(path, sizeof(path)), flags, mode);
+}
+
+static int cyg_mkdir(const char *fpathName, mode_t mode)
+{
+	char path[1024];
+
+	safe_strncpy(path, fpathName, sizeof(path));
+	return mkdir(cygwin_path_to_posix(path, sizeof(path)), mode);
+}
+#else
+#define cyg_lstat lstat
+#define cyg_chmod chmod
+#define cyg_creat open
+#define cyg_mkdir(path, mode) HostFilesys::makeDir(path, mode)
+#endif
+
 int32 HostFs::xfs_mkdir( XfsCookie *dir, memptr name, uint16 mode )
 {
 	char fname[MAXPATHNAMELEN];
@@ -1280,7 +1326,7 @@ int32 HostFs::xfs_mkdir( XfsCookie *dir, memptr name, uint16 mode )
 	char fpathName[MAXPATHNAMELEN];
 	cookie2Pathname( dir, fname, fpathName );
 
-	if ( HostFilesys::makeDir( (char*)fpathName, mode ) )
+	if ( cyg_mkdir( fpathName, mode ) )
 		return errnoHost2Mint(errno,TOS_EFILNF);
 
 	return TOS_E_OK;
@@ -1319,7 +1365,7 @@ int32 HostFs::xfs_creat( XfsCookie *dir, memptr name, uint16 mode, int16 flags, 
 	*fc = *dir;
 	fc->index = 0;
 
-	int fd = open( fpathName, O_CREAT|O_EXCL|O_WRONLY|O_BINARY, mode );
+	int fd = cyg_creat( fpathName, O_CREAT|O_EXCL|O_WRONLY|O_BINARY, mode );
 	if (fd < 0)
 		return errnoHost2Mint(errno,TOS_EFILNF);
 	close( fd );
@@ -1961,23 +2007,6 @@ int32 HostFs::xfs_rewinddir( XfsDir *dirh )
 	return TOS_E_OK;
 }
 
-#ifdef __CYGWIN__
-static int cyg_lstat(const char *fpathName, struct stat *statBuf)
-{
-	char path[1024];
-
-	/*
-	 * Be sure to use a posix path for the actual stat call,
-	 * otherwise cygwin does not translate all attributes.
-	 * Should fix #22.
-	 */
-	safe_strncpy(path, fpathName, sizeof(path));
-	return lstat(cygwin_path_to_posix(path, sizeof(path)), statBuf);
-}
-#else
-#define cyg_lstat lstat
-#endif
-
 int32 HostFs::host_stat64( XfsCookie *fc, const char *fpathName, struct stat *statBuf ) {
 
 	(void) fc;
@@ -2168,7 +2197,7 @@ int32 HostFs::xfs_chattr( XfsCookie *fc, int16 attr )
     else
 		newmode = statBuf.st_mode | ( S_IWUSR | S_IWGRP | S_IWOTH );
     if ( newmode != statBuf.st_mode &&
-		 chmod( fpathName, newmode ) )
+		 cyg_chmod( fpathName, newmode ) )
 		return errnoHost2Mint( errno, TOS_EACCDN );
 
 	return TOS_E_OK;
@@ -2185,7 +2214,7 @@ int32 HostFs::xfs_chmod( XfsCookie *fc, uint16 mode )
     D(bug( "HOSTFS: fs_chmod (NOT TESTED)\n"
 		   "  CANNOT WORK CORRECTLY UNTIL uid AND gid AT MiNT ARE SAME LIKE AT UNIX!)\n" ));
 
-    if ( chmod( fpathName, modeMint2Host(mode) ) )
+    if ( cyg_chmod( fpathName, modeMint2Host(mode) ) )
 		return errnoHost2Mint( errno, TOS_EACCDN );
 
 	return TOS_E_OK;
