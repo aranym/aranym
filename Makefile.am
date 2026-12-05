@@ -39,7 +39,7 @@ version_date.h:
 		echo '#define VERSION_DATE " " RELEASE_DATE " (release)"'; \
 	  elif test -d "$(top_srcdir)/.git"; then \
 		echo '/* generated from git log */'; \
-		cd "$(top_srcdir)" && git log -n 1 --pretty=format:'#define VERSION_DATE " %ad (git:%h)"%n' --date=format:%Y/%m/%d; \
+		cd "$(top_srcdir)" && git log -n 1 --pretty=format:'#define VERSION_DATE "-dev %ad (git:%h)"%n' --date=format:%Y/%m/%d; \
 	  else \
 		echo '/* generated from local source */'; \
 		echo '#define VERSION_DATE " " __DATE__ " (local)"'; \

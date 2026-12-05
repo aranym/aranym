@@ -1,6 +1,6 @@
 # generic defines used by all distributions.
 #
-%define ver                     1.1.0
+%define ver                     1.2.0
 %define aver                    1-19-c2e
 
 #

@@ -2,9 +2,11 @@
 # Common settings for the CI build scripts. Use as: . .github/scripts/env.sh
 #
 # Sets:
-#   VERSION     from src/include/version.h, e.g. 1.1.0
+#   VERSION     from src/include/version.h, e.g. 1.2.0
 #   SHORT_ID    short commit id
 #   IS_RELEASE  true when building a release tag (ARANYM_x_y_z)
+#   VERSION_SUFFIX empty for releases, else "-dev" (appended to VERSION
+#               in file names, so snapshots do not look like the release)
 #   SNAPSHOT_ID empty for releases, else SHORT_ID (appended to file names)
 #   OUT         directory collecting the files to publish
 
@@ -23,22 +25,26 @@ fi
 case "$GITHUB_REF" in
 	refs/tags/ARANYM_*)
 		IS_RELEASE=true
+		VERSION_SUFFIX=
 		SNAPSHOT_ID=
+		# makes version_date.h say "(release)" instead of "-dev ... (git:...)"
+		touch .isrelease
 		;;
 	*)
 		IS_RELEASE=false
+		VERSION_SUFFIX=-dev
 		SNAPSHOT_ID=$SHORT_ID
 		;;
 esac
 
-# file name tag: <version>-<platform>[-<commit>]
+# file name tag: <version>[-dev]-<platform>[-<commit>]
 atag()
 {
-	echo "${VERSION}-$1${SNAPSHOT_ID:+-$SNAPSHOT_ID}"
+	echo "${VERSION}${VERSION_SUFFIX}-$1${SNAPSHOT_ID:+-$SNAPSHOT_ID}"
 }
 
 OUT="${OUT:-$PWD/out}"
 mkdir -p "$OUT"
 
-export VERSION SHORT_ID IS_RELEASE SNAPSHOT_ID OUT
-echo "VERSION=$VERSION SHORT_ID=$SHORT_ID IS_RELEASE=$IS_RELEASE"
+export VERSION VERSION_SUFFIX SHORT_ID IS_RELEASE SNAPSHOT_ID OUT
+echo "VERSION=$VERSION$VERSION_SUFFIX SHORT_ID=$SHORT_ID IS_RELEASE=$IS_RELEASE"

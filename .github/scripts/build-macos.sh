@@ -85,7 +85,7 @@ cp doc/config dmg/config.txt
 cp doc/keymap dmg/keymap.txt
 
 ARCHIVE="aranym-$(atag "macos-$(uname -m)").dmg"
-hdiutil create -quiet -volname "ARAnyM $VERSION" -srcfolder dmg -format UDZO -ov "$OUT/$ARCHIVE"
+hdiutil create -quiet -volname "ARAnyM $VERSION$VERSION_SUFFIX" -srcfolder dmg -format UDZO -ov "$OUT/$ARCHIVE"
 echo "created $OUT/$ARCHIVE"
 echo "::endgroup::"
 

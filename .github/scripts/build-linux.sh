@@ -70,7 +70,7 @@ echo "::group::AppImages"
 mkdir -p appimage-build
 (
 	cd appimage-build
-	export top_srcdir="$OLDPWD" BUILDROOT CPU_TYPE VERSION SNAPSHOT_ID OUT UPDATE_REPO UPDATE_RELEASE
+	export top_srcdir="$OLDPWD" BUILDROOT CPU_TYPE VERSION VERSION_SUFFIX SNAPSHOT_ID OUT UPDATE_REPO UPDATE_RELEASE
 	bash "$top_srcdir/appimage/build.sh"
 )
 echo "::endgroup::"

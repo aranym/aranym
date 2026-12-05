@@ -25,6 +25,7 @@ git config --global --add safe.directory "$PWD"
 NO_CONFIGURE=1 ./autogen.sh
 make -f Makefile.am top_srcdir=. "$datefile"
 DATE=`sed -n -e 's/#define[[:space:]]*VERSION_DATE[[:space:]]*"\([^"]*\)"/\1/p' $datefile`
+DATE=${DATE#-dev}	# the README shows the date, not the version
 echo "DATE=$DATE"
 
 # build <exe name> <configure options>
@@ -49,13 +50,13 @@ for exe in aranym aranym-mmu; do
 done
 
 echo "::group::package"
-distname="aranym-$VERSION"
+distname="aranym-$VERSION$VERSION_SUFFIX"
 distdir="$PWD/dist/$distname"
 rm -rf "$PWD/dist"
 mkdir -p "$distdir/doc" "$distdir/aranym"
 
 cp -a COPYING "$distdir/COPYING.txt"
-sed -e "s|@VERSION@|$VERSION|g" -e "s|@DATE@|$DATE|g" README-cygwin.in > "$distdir/README.txt"
+sed -e "s|@VERSION@|$VERSION$VERSION_SUFFIX|g" -e "s|@DATE@|$DATE|g" README-cygwin.in > "$distdir/README.txt"
 for f in AUTHORS BUGS ChangeLog FAQ INSTALL NEWS TODO; do
 	cp -a $f "$distdir/doc/$f.txt"
 done

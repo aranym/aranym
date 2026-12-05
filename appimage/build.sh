@@ -53,11 +53,12 @@ do
 # Go out of AppImage
 	cd ..
 
-	# SNAPSHOT_ID (e.g. the short commit id) marks snapshot builds
+	# VERSION_SUFFIX ("-dev") and SNAPSHOT_ID (the short commit id)
+	# mark snapshot builds
 	# (arch right after the name, so that the update pattern below
 	# for ARAnyM does not also match ARAnyM-MMU or ARAnyM-JIT)
 	APPNAME=`echo $APP | tr ' ' '_'`-${ARCH}
-	APPIMAGE=${APPNAME}-${VERSION}${SNAPSHOT_ID:+-$SNAPSHOT_ID}.AppImage
+	APPIMAGE=${APPNAME}-${VERSION}${VERSION_SUFFIX}${SNAPSHOT_ID:+-$SNAPSHOT_ID}.AppImage
 	# AppImageUpdate looks for the newest file matching this name in
 	# the GitHub release given by UPDATE_RELEASE (if set)
 	if test -n "$UPDATE_REPO" && test -n "$UPDATE_RELEASE"; then

@@ -24,6 +24,7 @@ test-driver
 ar-lib
 stamp-*
 version_date.h
+.isrelease
 src/uae_cpu/cpudefs.cpp
 src/uae_cpu/cpuemu.cpp
 src/uae_cpu/cpustbl.cpp
