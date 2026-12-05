@@ -91,10 +91,17 @@ jobs:
           if-no-files-found: error
 
   macos:
-    name: macOS x86_64
-    # (Intel: arm64 runners often could not be acquired, and configure
-    # does not know arm64 macOS yet)
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: x86_64
+          # Apple Silicon (no JIT)
+          - runner: macos-15
+            arch: arm64
+    name: macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
     # not yet proven on current macOS; don't let it block the other builds
     continue-on-error: true
     steps:
@@ -105,7 +112,7 @@ jobs:
         run: bash .github/scripts/build-macos.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: macos-x86_64
+          name: macos-${{ matrix.arch }}
           path: out/
           if-no-files-found: error
 

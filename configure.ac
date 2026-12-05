@@ -351,6 +351,9 @@ case "$host_cpu" in
 	fi
 	;;
   sparc* ) CPU_TYPE=sparc HAVE_SPARC=true;;
+  dnl 64-bit ARM (Apple Silicon reports arm64): generic C code, no JIT;
+  dnl must come before arm*, which is the 32-bit ARM with its own JIT
+  aarch64* | arm64* ) CPU_TYPE=aarch64;;
   arm* ) CPU_TYPE=arm HAVE_ARM=true
          CFLAGS="$CFLAGS -ffast-math"
          CXXFLAGS="$CXXFLAGS -ffast-math"          
