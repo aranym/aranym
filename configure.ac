@@ -1880,12 +1880,14 @@ fi
 if test "$have_framework_SDL2_image" = yes ; then
 	ARANYM_CHECK_FRAMEWORK_LOCATION(SDL2_image)
 	SDL_CFLAGS="$SDL_CFLAGS -I$SDL2_image_LOCATION/Headers"
+	SDL_LIBS="$SDL_LIBS -framework SDL2_image"
 	BUNDLE_FRAMEWORKS="$BUNDLE_FRAMEWORKS $SDL2_image_LOCATION"
 	have_sdlimage_lib=yes
 	have_sdlimage_h=yes
 elif test "$have_framework_SDL_image" = yes ; then
 	ARANYM_CHECK_FRAMEWORK_LOCATION(SDL_image)
 	CPPFLAGS="$CPPFLAGS -I$SDL_image_LOCATION/Headers"
+	SDL_LIBS="$SDL_LIBS -framework SDL_image"
 	BUNDLE_FRAMEWORKS="$BUNDLE_FRAMEWORKS $SDL_image_LOCATION"
 	have_sdlimage_lib=yes
 	have_sdlimage_h=yes

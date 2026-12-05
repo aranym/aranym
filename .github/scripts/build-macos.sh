@@ -13,6 +13,9 @@ SDL2_VERSION=2.32.10
 SDL2_IMAGE_VERSION=2.8.12
 FWDIR=/Library/Frameworks
 JOBS=`sysctl -n hw.ncpu`
+# Homebrew (mpfr, libjpeg): /usr/local on Intel, where the compiler
+# searches anyway, but /opt/homebrew on Apple Silicon, where it does not
+BREW=`brew --prefix`
 
 echo "::group::SDL2 frameworks"
 for dmg in "SDL2-$SDL2_VERSION.dmg|https://github.com/libsdl-org/SDL/releases/download/release-$SDL2_VERSION/SDL2-$SDL2_VERSION.dmg" \
@@ -40,7 +43,7 @@ build()
 	# current toolchains no longer search /Library/Frameworks by default
 	# (FRAMEWORK_SEARCH_PATHS is for configure finding its location)
 	( cd "$dir" && \
-	  { FRAMEWORK_SEARCH_PATHS="$FWDIR" ../configure --enable-sdl2 CPPFLAGS="-F$FWDIR" LDFLAGS="-F$FWDIR" "$@" || { tail -60 config.log; exit 1; }; } && \
+	  { FRAMEWORK_SEARCH_PATHS="$FWDIR" ../configure --enable-sdl2 CPPFLAGS="-F$FWDIR -I$BREW/include" LDFLAGS="-F$FWDIR -L$BREW/lib" "$@" || { tail -60 config.log; exit 1; }; } && \
 	  make -j$JOBS )
 	echo "::endgroup::"
 }
@@ -65,14 +68,20 @@ bundle()
 	# at those copies
 	dylibbundler -of -b -x "$app/Contents/MacOS/aranym" \
 		-d "$app/Contents/Frameworks" -p @executable_path/../Frameworks/
-	# arm64 executables must be signed; ad hoc, as there is no Developer ID
+	# the bundled libraries; there may be none (e.g. when configure found
+	# no Homebrew libraries)
+	local libs=() lib
 	for lib in "$app"/Contents/Frameworks/*.dylib; do
-		[ -e "$lib" ] && codesign --force --sign - "$lib"
+		[ -e "$lib" ] && libs+=("$lib")
+	done
+	# arm64 executables must be signed; ad hoc, as there is no Developer ID
+	for lib in "${libs[@]}"; do
+		codesign --force --sign - "$lib"
 	done
 	codesign --force --deep --sign - "$app"
-	otool -L "$app/Contents/MacOS/aranym" "$app"/Contents/Frameworks/*.dylib
+	otool -L "$app/Contents/MacOS/aranym" "${libs[@]}"
 	# fail rather than ship an app that only starts on the build machine
-	if otool -L "$app/Contents/MacOS/aranym" "$app"/Contents/Frameworks/*.dylib | grep -E '^[[:space:]]+/(usr/local|opt/homebrew)/'; then
+	if otool -L "$app/Contents/MacOS/aranym" "${libs[@]}" | grep -E '^[[:space:]]+/(usr/local|opt/homebrew)/'; then
 		echo "::error::$2.app still links to libraries outside the bundle"
 		exit 1
 	fi
