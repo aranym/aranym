@@ -204,7 +204,7 @@ static bx_atadevice_options_t *diskd = &bx_options.atadevice[0][1];
 #define DEFAULT_OPENGL	"libGL.so:libGL.so.1"
 #endif
 #ifndef DEFAULT_OSMESA
-#define DEFAULT_OSMESA	"libOSMesa.so:libOSMesa.8.so:libOSMesa.7.so:libOSMesa.6.so"
+#define DEFAULT_OSMESA	"libOSMesa.so:libOSMesa.so.8:libOSMesa.so.6"
 #endif
 
  

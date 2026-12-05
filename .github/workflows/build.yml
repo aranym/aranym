@@ -45,7 +45,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             autoconf automake build-essential pkg-config \
             libsdl2-dev libsdl2-image-dev libjpeg-dev zlib1g-dev \
-            libosmesa6-dev libgl1-mesa-dev libglu1-mesa-dev libx11-dev \
+            libgl1-mesa-dev libglu1-mesa-dev libx11-dev \
             libusb-1.0-0-dev libudev-dev \
             file desktop-file-utils zsync xz-utils
       - name: Build
