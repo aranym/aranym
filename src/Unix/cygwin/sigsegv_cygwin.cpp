@@ -76,6 +76,14 @@ main_exception_filter (EXCEPTION_POINTERS *ExceptionInfo)
   {
   	CONTEXT_ATYPE CONTEXT_NAME = ExceptionInfo->ContextRecord;
   	char *fault_addr = (char *)ExceptionInfo->ExceptionRecord->ExceptionInformation[1];
+#if defined(OS_cygwin) && defined(CPU_x86_64)
+	/* The vectored handler sees every access violation first, also
+	   those that Cygwin itself expects and handles: leave everything
+	   outside the emulated memory alone. */
+	if (fault_addr < (char *)(fixed_memory_offset - 0x1000000UL) ||
+		fault_addr >= (char *)fixed_memory_offset + 0x100000000UL)
+		return EXCEPTION_CONTINUE_SEARCH;
+#endif
 	memptr addr = (memptr)(uintptr)(fault_addr - fixed_memory_offset);
 #if DEBUG
 	if (addr >= 0xff000000)
@@ -112,7 +120,7 @@ main_exception_filter (EXCEPTION_POINTERS *ExceptionInfo)
   return EXCEPTION_CONTINUE_SEARCH;
 }
 
-#ifdef OS_cygwin
+#if defined(OS_cygwin) && defined(CPU_i386)
 /* In Cygwin programs, SetUnhandledExceptionFilter has no effect because Cygwin
    installs a global exception handler.  We have to dig deep in order to install
    our main_exception_filter.  */
@@ -169,13 +177,46 @@ do_install_main_exception_filter ()
   cygwin_exception_handler = _except_list->handler;
   _except_list->handler = aranym_exception_handler;
 }
-#endif /* OS_cygwin */
+
+static void
+do_uninstall_main_exception_filter ()
+{
+  _except_list->handler = cygwin_exception_handler;
+}
+#endif /* OS_cygwin && CPU_i386 */
+
+#if defined(OS_cygwin) && defined(CPU_x86_64)
+/* x86-64 Windows has no exception handler chain to hook into (its
+   exception handling is table based), but a vectored exception handler
+   is called before all the frame based ones, Cygwin's included.  */
+static PVOID vectored_handler;
+
+static void
+do_install_main_exception_filter ()
+{
+  vectored_handler = AddVectoredExceptionHandler(1, main_exception_filter);
+}
+
+static void
+do_uninstall_main_exception_filter ()
+{
+  if (vectored_handler)
+    RemoveVectoredExceptionHandler(vectored_handler);
+  vectored_handler = NULL;
+}
+#endif /* OS_cygwin && CPU_x86_64 */
 
 #ifdef OS_mingw
 static void
 do_install_main_exception_filter ()
 {
 	SetUnhandledExceptionFilter(main_exception_filter);
+}
+
+static void
+do_uninstall_main_exception_filter ()
+{
+	SetUnhandledExceptionFilter(NULL);
 }
 #endif
 
@@ -194,12 +235,7 @@ static void uninstall_main_exception_filter ()
 {
 	if (main_exception_filter_installed)
 	{
-#ifdef OS_cygwin
-		_except_list->handler = cygwin_exception_handler;
-#endif
-#ifdef OS_mingw
-		SetUnhandledExceptionFilter(NULL);
-#endif
+		do_uninstall_main_exception_filter();
 		main_exception_filter_installed = 0;
 	}
 }
