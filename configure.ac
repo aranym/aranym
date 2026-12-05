@@ -1451,7 +1451,19 @@ if [[ "x$WANT_JIT" = "xyes" -a "x$CAN_JIT" = "xyes" ]]; then
      # Force text address; needed at least on ArchLinux
      # where it is otherwise set to a high memory address
      # which is not in the range for the JIT addressing scheme
-     LDFLAGS="$LDFLAGS -Wl,-Ttext-segment=0x10000000"
+     AC_MSG_CHECKING([how to link at a low text address])
+     SAVED_LDFLAGS="$LDFLAGS"
+     LDFLAGS="$SAVED_LDFLAGS -Wl,-Ttext-segment=0x10000000"
+     AC_LINK_IFELSE([AC_LANG_PROGRAM([], [])], [AC_MSG_RESULT([-Ttext-segment])], [
+       # LLVM lld has no -Ttext-segment; it sets the address of a non-PIE
+       # executable with --image-base
+       LDFLAGS="$SAVED_LDFLAGS -no-pie -Wl,--image-base=0x10000000"
+       AC_LINK_IFELSE([AC_LANG_PROGRAM([], [])], [AC_MSG_RESULT([-no-pie --image-base])], [
+         LDFLAGS="$SAVED_LDFLAGS"
+         AC_MSG_RESULT([unknown])
+         AC_MSG_WARN([cannot force the text address; the JIT may not work])
+       ])
+     ])
   fi
 else
   WANT_JIT=no
