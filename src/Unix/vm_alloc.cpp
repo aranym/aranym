@@ -101,6 +101,33 @@
 	#endif
 #endif
 
+/* x86-64 Cygwin has no MAP_32BIT and maps memory high above 4 GB, so
+   look for a free area below 2 GB ourselves; it is then mapped with
+   MAP_FIXED, so that Cygwin's munmap() and mprotect() keep working.  */
+#if defined(HAVE_MMAP_VM) && defined(__CYGWIN__) && defined(CPU_x86_64)
+	#define NEED_FIND_LOW_AREA 1
+	#define WIN32_LEAN_AND_MEAN 1 /* avoid including junk */
+	#include <windows.h>
+	#undef WIN32_LEAN_AND_MEAN
+
+static void *find_low_area(size_t size)
+{
+	const uintptr_t granularity = 0x10000;	// Windows allocation granularity
+	const uintptr_t limit = 0x80000000;
+	size = (size + granularity - 1) & ~(granularity - 1);
+	uintptr_t addr = 0x00100000;
+	MEMORY_BASIC_INFORMATION mbi;
+	while (addr + size <= limit && VirtualQuery((LPCVOID)addr, &mbi, sizeof(mbi)) != 0) {
+		uintptr_t start = ((uintptr_t)mbi.BaseAddress + granularity - 1) & ~(granularity - 1);
+		uintptr_t end = (uintptr_t)mbi.BaseAddress + mbi.RegionSize;
+		if (mbi.State == MEM_FREE && start + size <= end && start + size <= limit)
+			return (void *)start;
+		addr = end;
+	}
+	return NULL;
+}
+#endif
+
 /* Translate generic VM map flags to host values.  */
 
 #ifdef HAVE_MACH_VM
@@ -228,7 +255,16 @@ void * vm_acquire(size_t size, int options)
 #	define RESTORE_MODE
 #endif
 	
-	addr = mmap((void *)(*base), size, VM_PAGE_DEFAULT, the_map_flags, fd, 0);
+	void *hint = (void *)(*base);
+#ifdef NEED_FIND_LOW_AREA
+	if (options & VM_MAP_32BIT) {
+		hint = find_low_area(size);
+		if (hint == NULL)
+			return VM_MAP_FAILED;
+		the_map_flags |= MAP_FIXED;
+	}
+#endif
+	addr = mmap(hint, size, VM_PAGE_DEFAULT, the_map_flags, fd, 0);
 	RESTORE_MODE;
 	if (addr == (void *)MAP_FAILED)
 		return VM_MAP_FAILED;

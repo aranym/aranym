@@ -1447,7 +1447,23 @@ if [[ "x$WANT_JIT" = "xyes" -a "x$CAN_JIT" = "xyes" ]]; then
   if [[ "x$WANT_JIT_FPU" = "xyes" ]]; then
     DEFINES="$DEFINES -DUSE_JIT_FPU=1"
   fi
-  if test "$OS_TYPE" != darwin && $HAVE_X86_64; then
+  if test "$OS_TYPE" = cygwin && $HAVE_X86_64; then
+     # The JIT addresses its data with 32-bit displacements, so the
+     # executable must be loaded low (Cygwin's default is above 4 GB)
+     # and must not be relocated elsewhere by ASLR
+     AC_MSG_CHECKING([how to link at a low image base])
+     SAVED_LDFLAGS="$LDFLAGS"
+     LDFLAGS="$SAVED_LDFLAGS -Wl,--image-base=0x10000000 -Wl,--disable-dynamicbase -Wl,--disable-high-entropy-va"
+     AC_LINK_IFELSE([AC_LANG_PROGRAM([], [])], [AC_MSG_RESULT([--image-base --disable-dynamicbase])], [
+       # older binutils have no --disable-dynamicbase (and no ASLR by default)
+       LDFLAGS="$SAVED_LDFLAGS -Wl,--image-base=0x10000000"
+       AC_LINK_IFELSE([AC_LANG_PROGRAM([], [])], [AC_MSG_RESULT([--image-base])], [
+         LDFLAGS="$SAVED_LDFLAGS"
+         AC_MSG_RESULT([unknown])
+         AC_MSG_WARN([cannot force the image base; the JIT may not work])
+       ])
+     ])
+  elif test "$OS_TYPE" != darwin && $HAVE_X86_64; then
      # Force text address; needed at least on ArchLinux
      # where it is otherwise set to a high memory address
      # which is not in the range for the JIT addressing scheme

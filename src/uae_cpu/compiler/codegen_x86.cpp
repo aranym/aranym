@@ -34,6 +34,12 @@
 
 #include "flags_x86.h"
 
+/* x86-64 Windows, including Cygwin (whose gcc does not define _WIN64,
+ * but which uses the Microsoft x64 calling convention, too) */
+#if defined(CPU_x86_64) && (defined(_WIN64) || defined(__CYGWIN__))
+#define X86_64_MS_ABI 1
+#endif
+
 /*************************************************************************
  * Some basic information about the the target CPU                       *
  *************************************************************************/
@@ -70,7 +76,7 @@
 #define REG_RESULT EAX_INDEX
 
 /* The registers subroutines take their first and second argument in */
-#ifdef _WIN32
+#if defined(_WIN32) || defined(X86_64_MS_ABI)
 /* Handle the _fastcall parameters of ECX and EDX */
 #define REG_PAR1 ECX_INDEX
 #define REG_PAR2 EDX_INDEX
@@ -96,7 +102,7 @@
 
 #define STACK_ALIGN		16
 #define STACK_OFFSET	sizeof(void *)
-#ifdef _WIN64
+#ifdef X86_64_MS_ABI
 /* In the Microsoft x64 calling convention, it's the caller's responsibility
  * to allocate 32 bytes of "shadow space" on the stack right before calling
  * the function (regardless of the actual number of parameters used). */
@@ -142,7 +148,7 @@ uae_u8 call_saved[]={0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0};
      by pushing, even though they are "saved" across function calls
 */
 #if defined(CPU_x86_64)
-#ifdef _WIN64
+#ifdef X86_64_MS_ABI
 /* https://msdn.microsoft.com/en-us/library/6t169e9c.aspx:
  * "The registers RBX, RBP, RDI, RSI, RSP, R12, R13, R14, and R15 are
  * considered nonvolatile and must be saved and restored by a function that

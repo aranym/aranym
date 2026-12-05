@@ -5,9 +5,6 @@
 #
 # The executables use Cygwin's POSIX layer, but the MinGW build of SDL2
 # (so that no X server is needed).
-#
-# No JIT: its x86_64 code generator selects the Microsoft calling
-# convention with _WIN32, which Cygwin's gcc does not define.
 
 set -e
 
@@ -42,10 +39,11 @@ build()
 	echo "::endgroup::"
 }
 
+build aranym-jit --enable-jit-compiler --enable-jit-fpu
 build aranym-mmu --enable-fullmmu --enable-lilo
 build aranym
 make clean
-for exe in aranym aranym-mmu; do
+for exe in aranym aranym-mmu aranym-jit; do
 	mv "$exe.tmp" "$exe.exe"
 done
 
@@ -78,8 +76,8 @@ done
 # copy the executables and all the DLLs they need, except the system ones;
 # the MinGW DLLs are found through PATH
 gcc -O2 -mwin32 tools/ldd.c -o ldd.exe
-cp -a aranym.exe aranym-mmu.exe "$distdir"
-for exe in aranym.exe aranym-mmu.exe; do
+cp -a aranym.exe aranym-mmu.exe aranym-jit.exe "$distdir"
+for exe in aranym.exe aranym-mmu.exe aranym-jit.exe; do
 	PATH="$MINGW_ROOT/bin:$PATH" ./ldd.exe --path $exe || true
 done | sort -u > dlls.txt
 # api-ms-win-* and ext-ms-win-* are API sets, virtual DLLs resolved by Windows
