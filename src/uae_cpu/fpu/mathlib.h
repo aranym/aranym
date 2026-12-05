@@ -1118,8 +1118,8 @@ PRIVATE inline fpu_extended fp_do_atanh(fpu_extended x)
 #define DEFINE_ROUND_FUNC(rounding_mode_str, rounding_mode)						\
 PRIVATE inline fpu_extended fp_do_round_to_ ## rounding_mode_str(fpu_extended __x)	\
 { \
-	register long double __value; \
-	register int __ignore; \
+	long double __value; \
+	int __ignore; \
 	volatile unsigned short __cw; \
 	volatile unsigned short __cwtmp; \
 	__asm __volatile ("fnstcw %3\n\t" \
