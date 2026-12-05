@@ -7,18 +7,26 @@ Please read the README.txt and NEWS.txt files in the DOC folder.
 Some interesting technical information can also be found in the BUGS.txt
 and TODO.txt files.
 
-In this package you'll find three different binaries - standard aranym.exe,
+In this package you'll find two different binaries - standard aranym.exe and
 MMU enhanced aranym-mmu.exe (good for running FreeMiNT with memory protection
-or Linux-m68k) and JIT CPU compiler enhanced aranym-jit.exe (compiles m68k
-code to i386 on-the-fly thus runs Atari applications lightning fast).
+or Linux-m68k). There is no JIT build for Windows at the moment.
 
 If you don't have a working and up-to-date Atari/ARAnyM setup yet then
 go download the AFROS (8.12 or newer) now. It will boot to a nice GEM desktop.
 
-ARAnyM for MS Windows stores its configuration in user's "Documents" folder
-in subfolder named "aranym" by default (unless instructed otherwise using the
-"-c <filename>" command line parameter). The configuration is plain text file
-and you can edit it freely with a suitable text editor (Notepad, for example).
+ARAnyM for MS Windows stores its configuration ("config") and NVRAM ("nvram")
+in the ".aranym" subfolder of your user profile folder (%USERPROFILE%\.aranym),
+unless the configuration file is given using the "-c <filename>" command line
+parameter.
+
+Portable mode: if a file named "portable.txt" is in the same folder as
+aranym.exe, the configuration and NVRAM are kept in that folder instead, so
+the whole folder can be carried around (on a USB stick, for example) and
+nothing is written to the user profile. The zip archive comes with this file;
+the installer does not.
+
+The configuration is a plain text file and you can edit it freely with
+a suitable text editor (Notepad, for example).
 Commented template of the config file is in DOC\config.txt file.
 
 Complete online documentation is in Dokuwiki at https://github.com/aranym/aranym/wiki

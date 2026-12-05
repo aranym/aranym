@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# Build the Windows binaries with 64-bit Cygwin and package them as a zip
-# and an NSIS installer in $OUT. Run in a Cygwin bash.
+# Build the Windows binaries with 64-bit Cygwin and package them as a
+# portable zip and an NSIS installer in $OUT. Run in a Cygwin bash.
 #
 # The executables use Cygwin's POSIX layer, but the MinGW build of SDL2
 # (so that no X server is needed).
@@ -97,9 +97,13 @@ done < dlls.txt
 rm -f dlls.txt
 rm -f ldd.exe
 
-ARCHIVE="aranym-`atag windows-x86_64`.zip"
+ARCHIVE="aranym-`atag windows-x86_64`-portable.zip"
 SETUP_EXE="aranym-`atag windows-x86_64`-setup.exe"
+# the zip is portable: portable.txt next to the executables makes them
+# keep their configuration and NVRAM in the program folder
+printf 'This file makes ARAnyM keep its configuration (config) and NVRAM (nvram)\r\nin this folder instead of the user profile. Delete it to use %%USERPROFILE%%\\.aranym.\r\n' > "$distdir/portable.txt"
 ( cd dist && zip -qr "$OUT/$ARCHIVE" "$distname" )
+rm -f "$distdir/portable.txt"
 echo "created $OUT/$ARCHIVE"
 
 nsis=

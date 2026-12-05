@@ -32,8 +32,10 @@
 
 # include <cstdlib>
 # include <ShlObj.h>
+# include <sys/stat.h>
 
 #define ARADATA		"aranym"
+#define PORTABLE_MARKER	"portable.txt"
 
 int get_geometry(const char *dev_path, geo_type geo)
 {
@@ -67,17 +69,10 @@ char *HostFilesys::getHomeFolder(char *buffer, unsigned int bufsize)
 }
 
 /*
- * Get the path to folder with user-specific files (configuration, NVRAM)
+ * Get the path to the folder where the program resides
  */
-char *HostFilesys::getConfFolder(char *buffer, unsigned int bufsize)
+static char *getProgramFolder(char *buffer, unsigned int bufsize)
 {
-	HostFilesys::getHomeFolder(buffer, bufsize);
-	return addFilename(buffer, ARANYMHOME, bufsize);
-}
-
-char *HostFilesys::getDataFolder(char *buffer, unsigned int bufsize)
-{
-	// data folder is where the program resides
 	static char *real_program_name;
 	if (real_program_name == NULL)
 	{
@@ -96,6 +91,38 @@ char *HostFilesys::getDataFolder(char *buffer, unsigned int bufsize)
 	else
 		buffer[0] = '\0';	// last resort - current folder
 
+	return buffer;
+}
+
+/*
+ * Get the path to folder with user-specific files (configuration, NVRAM).
+ * A portable installation (the program folder holds PORTABLE_MARKER)
+ * keeps them in the program folder, otherwise they go to the user's
+ * home folder.
+ */
+char *HostFilesys::getConfFolder(char *buffer, unsigned int bufsize)
+{
+	getProgramFolder(buffer, bufsize);
+	char marker[MAX_PATH * 4];
+	safe_strncpy(marker, buffer, sizeof(marker));
+	addFilename(marker, PORTABLE_MARKER, sizeof(marker));
+	struct stat st;
+	if (stat(marker, &st) == 0) {
+		strd2upath(buffer, buffer);
+		return buffer;
+	}
+
+	HostFilesys::getHomeFolder(buffer, bufsize);
+	return addFilename(buffer, ARANYMHOME, bufsize);
+}
+
+/*
+ * Get the path to folder with system-wide data files
+ */
+char *HostFilesys::getDataFolder(char *buffer, unsigned int bufsize)
+{
+	// data folder is where the program resides
+	getProgramFolder(buffer, bufsize);
 	return addFilename(buffer, ARADATA, bufsize);
 }
 
