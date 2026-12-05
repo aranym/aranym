@@ -55,7 +55,15 @@ Fullscreen = ScrollLock
 
 
 [STARTUP]
-# grab mouse at ARAnyM startup
+# Yes: grab the mouse at ARAnyM startup. Release it with the Ungrab hotkey
+#      (see [HOTKEYS]) or, by default, the middle mouse button.
+# No:  do not grab the mouse at startup (a left click into the window grabs
+#      it), and let it move in and out of the window freely: it is released
+#      when the mouse pointer reaches the edge of the window, and grabbed
+#      again when the host mouse pointer comes back into the focused window.
+#      Grabbing it again automatically needs a TOS that reports the Atari
+#      mouse position to ARAnyM: EmuTOS, or the TOS 4.04 patched by ARAnyM.
+#      (This replaces the old AutoGrabMouse setting, which no longer exists.)
 GrabMouse = Yes
 
 # start ARAnyM with debugger
