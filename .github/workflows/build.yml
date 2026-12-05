@@ -100,7 +100,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies
-        run: brew install autoconf automake
+        run: brew install autoconf automake dylibbundler
       - name: Build
         run: bash .github/scripts/build-macos.sh
       - uses: actions/upload-artifact@v4

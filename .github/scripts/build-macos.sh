@@ -60,9 +60,22 @@ bundle()
 	cp -R "$FWDIR/SDL2.framework" "$FWDIR/SDL2_image.framework" "$app/Contents/Frameworks/"
 	install_name_tool -add_rpath @executable_path/../Frameworks "$app/Contents/MacOS/aranym"
 	strip "$app/Contents/MacOS/aranym"
+	# copy the Homebrew libraries configure found (libjpeg, libmpfr, libgmp,
+	# ...) and their dependencies into the bundle, and point the executable
+	# at those copies
+	dylibbundler -of -b -x "$app/Contents/MacOS/aranym" \
+		-d "$app/Contents/Frameworks" -p @executable_path/../Frameworks/
 	# arm64 executables must be signed; ad hoc, as there is no Developer ID
+	for lib in "$app"/Contents/Frameworks/*.dylib; do
+		[ -e "$lib" ] && codesign --force --sign - "$lib"
+	done
 	codesign --force --deep --sign - "$app"
-	otool -L "$app/Contents/MacOS/aranym"
+	otool -L "$app/Contents/MacOS/aranym" "$app"/Contents/Frameworks/*.dylib
+	# fail rather than ship an app that only starts on the build machine
+	if otool -L "$app/Contents/MacOS/aranym" "$app"/Contents/Frameworks/*.dylib | grep -E '^[[:space:]]+/(usr/local|opt/homebrew)/'; then
+		echo "::error::$2.app still links to libraries outside the bundle"
+		exit 1
+	fi
 }
 bundle build-std ARAnyM
 bundle build-mmu ARAnyM-MMU
