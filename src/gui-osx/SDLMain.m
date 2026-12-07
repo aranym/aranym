@@ -149,11 +149,18 @@ char gAranymFilesDirectory[MAXPATHLEN];	 // Path to the "AranymFiles" folder
 	if (currentPath == nil)
 		currentPath = [[[searchPaths lastObject] stringByExpandingTildeInPath] stringByStandardizingPath];
 
+	//	 no AranymHomeDirectories in Info.plist at all
+	if (currentPath == nil)
+		currentPath = [@"~/Library/Application Support/ARAnyM" stringByExpandingTildeInPath];
+
 	//	 store this path, convert it to a C string and copy into buffer
 	[currentPath getFileSystemRepresentation: gAranymFilesDirectory maxLength: MAXPATHLEN];
+	//	 resolve symlinks, but only if the folder exists already: on a first
+	//	 run it doesn't, realpath() fails and leaves realPath undefined, and
+	//	 the folder is created by getConfFilename() later
 	char realPath[MAXPATHLEN];	 // Temporary storage for the resolved path
-	realpath(gAranymFilesDirectory, realPath);
-	strncpy(gAranymFilesDirectory, realPath, MAXPATHLEN);
+	if (realpath(gAranymFilesDirectory, realPath) != NULL)
+		strncpy(gAranymFilesDirectory, realPath, MAXPATHLEN);
 }
 
 

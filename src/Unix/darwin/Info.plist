@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>AranymHomeDirectories</key>
+	<array>
+		<string>Aranym_files</string>
+		<string>~/Documents/Aranym_files</string>
+		<string>~/Library/Application Support/ARAnyM</string>
+	</array>
 	<key> NSAppleScriptEnabled</key>
 	<false/>
 	<key>CFBundleDevelopmentRegion</key>

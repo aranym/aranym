@@ -6,6 +6,7 @@
 	<array>
 		<string>Aranym_files</string>
 		<string>~/Documents/Aranym_files</string>
+		<string>~/Library/Application Support/ARAnyM</string>
 	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>English</string>
