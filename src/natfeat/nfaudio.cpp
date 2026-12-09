@@ -32,12 +32,15 @@
 #include <cstdlib>
 #include <cstring>
 #include "SDL_compat.h"
+#include "audio_conv.h"
 
 #define ZMAGXSND_BUFSIZE 4096
 
 extern "C" {
 	static SDL_AudioStatus playing;
-	static SDL_AudioCVT	cvt;
+	static AudioCVTSpace	cvtSpace;	/* see audio_conv.h */
+	static SDL_AudioCVT	&cvt = cvtSpace.cvt;
+	static double cvt_len_ratio = 1.0;	/* cvt.len_ratio */
 	static uint32 cvt_buf_len;
 
 	static void audio_callback(void *userdata, uint8 * stream, int len)
@@ -54,7 +57,7 @@ extern "C" {
 
 		if (cvt.needed) {
 			/* Convert Atari audio to host audio */
-			par->len = (uint32 ) (len / cvt.len_ratio);
+			par->len = (uint32 ) (len / cvt_len_ratio);
 			if (par->len > ZMAGXSND_BUFSIZE) {
 				par->len = ZMAGXSND_BUFSIZE;
 			}
@@ -132,6 +135,14 @@ int32 AUDIODriver::dispatch(uint32 fncode)
 		case 1:					// OpenAudio:
 			D(bug("Audio: OpenAudio: 0x%08x", getParameter(4)));
 			SDL_BuildAudioCVT(&cvt,
+				(uint16)getParameter(1),
+				(uint8)getParameter(2),
+				getParameter(0),
+				host->audio.obtained.format,
+				host->audio.obtained.channels,
+				host->audio.obtained.freq
+			);
+			cvt_len_ratio = audio_len_ratio(
 				(uint16)getParameter(1),
 				(uint8)getParameter(2),
 				getParameter(0),
