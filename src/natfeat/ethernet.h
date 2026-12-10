@@ -26,6 +26,7 @@
 
 #include "nf_base.h"
 #include "parameters.h"		// defines MAX_ETH
+#include <atomic>
 #include <pthread.h>
 
 #define MAX_PACKET_SIZE	9000
@@ -39,9 +40,9 @@ public:
 		ssize_t packet_length;
 		uint8 packet[MAX_PACKET_SIZE+2];
 		pthread_t handlingThread;	// Packet reception thread
-		pthread_cond_t intAck;			// Interrupt acknowledge signal
-		pthread_mutex_t intLock;		// protects intAcked
-		bool intAcked;				// the Atari has read the packet
+		pthread_cond_t intAck;			// Interrupt acknowledge semaphore
+		pthread_mutex_t intLock;
+		bool intAcked;				// guarded by intLock
 		bool debug;
 
 		Handler(int eth_idx) {
@@ -61,12 +62,20 @@ public:
 		virtual void close() = 0;
 		virtual int recv(uint8 *, int) = 0;
 		virtual int send(const uint8 *, int) = 0;
+		virtual bool joinReceiverOnStop() const {
+#ifdef __APPLE__
+			// Preserve the historical TAP/BPF policy until those drivers are qualified.
+			return false;
+#else
+			return true;
+#endif
+		}
 	};
 
 private:
 	Handler *handlers[MAX_ETH];
 	Handler *getHandler(int ethX, bool msg);
-	static int pending_interrupts;
+	static std::atomic<int> pending_interrupts;
 
 	int32 readPacketLength(int ethX);
 	void readPacket(int ethX, memptr buffer, uint32 len);
@@ -79,6 +88,8 @@ private:
 	bool startThread(int ethX);
 	void stopThread(Handler *handler);
 	static void *receiveFunc(void *arg);
+	static void triggerInterrupt();
+	static void unlockIntLock(void *arg);
 
 protected:
 	typedef enum {HOST_IP, ATARI_IP, NETMASK} GET_PAR;
