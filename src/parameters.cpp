@@ -53,7 +53,11 @@
 #endif
 
 #ifndef USE_JIT_FPU
-# define USE_JIT_FPU 0
+# ifdef ARANYM_ARM_FPU_JIT
+#  define USE_JIT_FPU 1
+# else
+#  define USE_JIT_FPU 0
+# endif
 #endif
 
 #if defined(HW_SIGSEGV)
@@ -747,7 +751,12 @@ struct Config_Tag jit_conf[]={
 static void preset_jit()
 {
 	bx_options.jit.jit = true;
+#ifdef ARANYM_ARM_FPU_JIT
+	/* the AArch64 FPU JIT is opt-in */
+	bx_options.jit.jitfpu = false;
+#else
 	bx_options.jit.jitfpu = true;
+#endif
 	bx_options.jit.jitcachesize = 8192;
 	bx_options.jit.jitlazyflush = 1;
 	bx_options.jit.jit_update_pc = false;

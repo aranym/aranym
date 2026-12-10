@@ -235,6 +235,10 @@ AC_ARG_ENABLE(jit2, [AS_HELP_STRING([--enable-jit2],[enable JIT (v2) compiler (e
 AC_ARG_ENABLE(jit-fpu,
 [AS_HELP_STRING([--enable-jit-fpu],[enable JIT compiler for FPU instructions (default=no)])], [WANT_JIT_FPU=$enableval], [WANT_JIT_FPU=no])
 
+AC_ARG_ENABLE(arm64-jit,
+ [AS_HELP_STRING([--enable-arm64-jit],[enable the experimental AArch64 JIT compiler (default=no)])],
+ [WANT_ARM64_JIT=$enableval], [WANT_ARM64_JIT=no])
+
 AC_ARG_ENABLE(jit-debug,       [AS_HELP_STRING([--enable-jit-debug],[activate native code disassemblers (default=no)])], [WANT_JIT_DEBUG=$enableval], [WANT_JIT_DEBUG=no])
 
 AC_ARG_ENABLE(ethernet,        [AS_HELP_STRING([--enable-ethernet],[enable ethernet card emulation (default=yes)])], [WANT_ETHERNET=$enableval], [WANT_ETHERNET=yes])
@@ -317,6 +321,7 @@ dnl Target CPU type.
 ARCHFLAGS=
 HAVE_I386=false
 HAVE_ARM=false
+HAVE_AARCH64=false
 HAVE_SPARC=false
 HAVE_POWERPC=false
 HAVE_X86_64=false
@@ -351,9 +356,10 @@ case "$host_cpu" in
 	fi
 	;;
   sparc* ) CPU_TYPE=sparc HAVE_SPARC=true;;
-  dnl 64-bit ARM (Apple Silicon reports arm64): generic C code, no JIT;
-  dnl must come before arm*, which is the 32-bit ARM with its own JIT
-  aarch64* | arm64* ) CPU_TYPE=aarch64;;
+  dnl 64-bit ARM (Apple Silicon reports arm64): generic C code, or the
+  dnl JIT with --enable-arm64-jit; must come before arm*, which is the
+  dnl 32-bit ARM with its own JIT
+  aarch64* | arm64* ) CPU_TYPE=aarch64 HAVE_AARCH64=true;;
   arm* ) CPU_TYPE=arm HAVE_ARM=true
          CFLAGS="$CFLAGS -ffast-math"
          CXXFLAGS="$CXXFLAGS -ffast-math"          
@@ -378,6 +384,13 @@ AM_CONDITIONAL([CPU_TYPE_sparc], test "$CPU_TYPE" = "sparc")
 AM_CONDITIONAL([CPU_TYPE_arm], test "$CPU_TYPE" = "arm")
 AM_CONDITIONAL([CPU_TYPE_powerpc], test "$CPU_TYPE" = "powerpc")
 AM_CONDITIONAL([CPU_TYPE_unknown], test "$CPU_TYPE" = "unknown")
+AM_CONDITIONAL([ARM64_JIT], test "$WANT_ARM64_JIT" = yes && $HAVE_AARCH64)
+if test "$WANT_ARM64_JIT" = yes; then
+  if ! $HAVE_AARCH64 || test "$WANT_JIT" != yes; then
+    AC_MSG_ERROR([--enable-arm64-jit requires an AArch64 target and --enable-jit-compiler])
+  fi
+  WANT_CXX_EXCEPTIONS=no
+fi
 if test "$CPU_TYPE" = "unknown"; then
   CPU_TYPE=`echo $host_cpu | sed -e 's/-/_/g'`
 fi
@@ -905,7 +918,13 @@ case $CONTROL_KEY in
 		;;
 esac
 
-if [[ "x$WANT_JIT" = "xyes" ]]; then
+if test "$WANT_ARM64_JIT" = yes; then
+  dnl The AArch64 JIT accesses memory through ARAnyM's checked helpers,
+  dnl hardware registers included; it does not decode generated memory
+  dnl instructions in a signal handler.
+  WANT_EXSIGSEGV=no
+  MEMORY_CHECK=full
+elif [[ "x$WANT_JIT" = "xyes" ]]; then
   WANT_EXSIGSEGV=yes
   MEMORY_CHECK=sseg
 fi
@@ -1380,6 +1399,11 @@ elif test "$GCC" = yes && $HAVE_SPARC; then
     esac
     ;;
   esac
+elif test "$GCC" = yes && $HAVE_AARCH64 && test "$WANT_ARM64_JIT" = yes; then
+  ASM_OPTIMIZATIONS="AArch64 JIT (experimental)"
+  DEFINES="$DEFINES -DCPU_AARCH64 -DARANYM_ARM64"
+  CAN_JIT=yes
+  GENCOMP_ARCH=arm64
 elif test "$GCC" = yes && $HAVE_ARM; then
   dnl ARM CPU
   if [[ "x$HAVE_GAS" = "xyes" ]]; then
@@ -1448,7 +1472,11 @@ if [[ "x$WANT_JIT" = "xyes" -a "x$CAN_JIT" = "xyes" ]]; then
   fi
 
   if [[ "x$WANT_JIT_FPU" = "xyes" ]]; then
-    DEFINES="$DEFINES -DUSE_JIT_FPU=1"
+    if test "$WANT_ARM64_JIT" = yes; then
+      DEFINES="$DEFINES -DARANYM_ARM_FPU_JIT=1"
+    else
+      DEFINES="$DEFINES -DUSE_JIT_FPU=1"
+    fi
   fi
   if test "$OS_TYPE" = cygwin && $HAVE_X86_64; then
      # The JIT addresses its data with 32-bit displacements, so the
@@ -1493,6 +1521,7 @@ else
 fi
 AM_CONDITIONAL([USE_JIT], test "$WANT_JIT" = "yes")
 AM_CONDITIONAL([USE_JIT_FPU], test "$WANT_JIT_FPU" = "yes")
+AM_CONDITIONAL([ARM_FPU_JIT], test "$WANT_JIT_FPU" = "yes" && test "$WANT_ARM64_JIT" = yes)
 AM_CONDITIONAL([USE_JIT2], test "$WANT_JIT2" = "yes")
 
 
