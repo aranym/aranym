@@ -550,7 +550,7 @@ void ex_rte(void)
 static int building_bus_fault_stack_frame=0;
 #endif
 
-void Exception(int nr, uaecptr oldpc)
+static void exception_with_source(int nr, uaecptr oldpc, bool interrupt)
 {
     uae_u32 currpc = m68k_getpc ();
     MakeSR();
@@ -626,7 +626,7 @@ void Exception(int nr, uaecptr oldpc)
     } else if (nr == 5 || nr == 6 || nr == 7 || nr == 9) {
 	/* div by zero, CHK, TRAP or TRACE */
 	exc_make_frame(2, regs.sr, currpc, nr, oldpc, 0);
-    } else if (regs.m && nr >= 24 && nr < 32) {
+    } else if (regs.m && interrupt) {
 	/* interrupts! */
 	exc_make_frame(0, regs.sr, currpc, nr, 0, 0);
 	regs.sr |= (1 << 13);
@@ -641,14 +641,24 @@ void Exception(int nr, uaecptr oldpc)
     m68k_setpc (get_long (regs.vbr + 4*nr));
     SPCFLAGS_SET( SPCFLAG_JIT_END_COMPILE );
     fill_prefetch_0 ();
-    regs.t1 = regs.t0 = regs.m = 0;
+    regs.t1 = regs.t0 = 0;
+    /* Other exceptions keep M, so a handler that changes the stacked SR.M
+       gets the MSP/ISP switch from RTE.  Only interrupts clear M; vectored
+       MFP/SCC interrupts need the same throwaway frame as autovectors. */
+    if (interrupt)
+        regs.m = 0;
     SPCFLAGS_CLEAR(SPCFLAG_TRACE | SPCFLAG_DOTRACE);
+}
+
+void Exception(int nr, uaecptr oldpc)
+{
+    exception_with_source(nr, oldpc, false);
 }
 
 static void Interrupt(int nr)
 {
     assert(nr < 8 && nr >= 0);
-    Exception(nr+24, 0);
+    exception_with_source(nr+24, 0, true);
 
     regs.intmask = nr;
     // why the hell the SPCFLAG_INT is to be set??? (joy)
@@ -658,7 +668,7 @@ static void Interrupt(int nr)
 static void SCCInterrupt(int nr)
 {
     // fprintf(stderr, "CPU: in SCCInterrupt\n");
-    Exception(nr, 0);
+    exception_with_source(nr, 0, true);
 
     regs.intmask = 5;// ex 5
 }
@@ -666,7 +676,7 @@ static void SCCInterrupt(int nr)
 static void MFPInterrupt(int nr)
 {
     // fprintf(stderr, "CPU: in MFPInterrupt\n");
-    Exception(nr, 0);
+    exception_with_source(nr, 0, true);
 
     regs.intmask = 6;
 }
