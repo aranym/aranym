@@ -137,6 +137,11 @@ s=-L\([[^ ]]*\).*-l\(SDL[[^ ]]*\)=\1/lib\2.dll.a=;
 '
 	SDL2_CFLAGS=`echo $SDL2_CFLAGS | sed -e "$nosdlswitch"`
 	SDL2_LIBS=`echo $SDL2_LIBS | sed -e "$nosdlswitch"`
+	# On Windows, SDL_thread.h makes SDL_CreateThread() pass the caller's
+	# _beginthreadex()/_endthreadex(), which Cygwin does not have. With
+	# none passed, SDL creates its threads with CreateThread(), as an SDL
+	# built for Cygwin itself does.
+	SDL2_CFLAGS="$SDL2_CFLAGS -DSDL_beginthread=0 -DSDL_endthread=0"
         enable_sdltest=no
 	;;
   *-*-mingw*)
