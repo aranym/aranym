@@ -238,6 +238,7 @@ AC_ARG_ENABLE(jit-fpu,
 AC_ARG_ENABLE(jit-debug,       [AS_HELP_STRING([--enable-jit-debug],[activate native code disassemblers (default=no)])], [WANT_JIT_DEBUG=$enableval], [WANT_JIT_DEBUG=no])
 
 AC_ARG_ENABLE(ethernet,        [AS_HELP_STRING([--enable-ethernet],[enable ethernet card emulation (default=yes)])], [WANT_ETHERNET=$enableval], [WANT_ETHERNET=yes])
+AC_ARG_ENABLE(slirp,           [AS_HELP_STRING([--enable-slirp],[enable user-mode (SLIRP) networking with libslirp (default=auto)])], [WANT_SLIRP=$enableval], [WANT_SLIRP=auto])
 
 AC_ARG_ENABLE(bpf-ethernet,    [AS_HELP_STRING([--enable-bpf-ethernet],[enable ethernet card emulation using BPF (default=no)])], [WANT_BFP_ETHERNET=$enableval], [WANT_BFP_ETHERNET=no])
 
@@ -402,6 +403,32 @@ AC_PATH_PROG(PERL, perl)
 AC_CHECK_TOOLS(WINDRES, [windres], :)
 PKG_PROG_PKG_CONFIG
 m4_ifndef([PKG_CHECK_MODULES], [AC_DEFUN([PKG_CHECK_MODULES], [true])])
+
+dnl User-mode networking (no TAP device or root rights needed)
+have_slirp=no
+dnl Windows needs the slirp_os_socket API of 4.9 (a SOCKET does not fit an int)
+slirp_min=4.7
+if test "$WANT_SLIRP" != no; then
+	case "$host_os" in
+		cygwin*|mingw*)
+			slirp_min=4.9
+			PKG_CHECK_MODULES([SLIRP], [slirp >= $slirp_min], [have_slirp=yes], [have_slirp=no])
+			;;
+		darwin*|linux*)
+			PKG_CHECK_MODULES([SLIRP], [slirp >= $slirp_min], [have_slirp=yes], [have_slirp=no])
+			;;
+	esac
+fi
+if test "$WANT_SLIRP" = yes && test "$have_slirp" != yes; then
+	AC_MSG_ERROR([SLIRP requested but libslirp $slirp_min or newer was not found])
+fi
+if test "$have_slirp" = yes; then
+	case "$host_os" in
+		mingw*) SLIRP_LIBS="$SLIRP_LIBS -lws2_32 -liphlpapi" ;;
+	esac
+	AC_DEFINE([HAVE_SLIRP], 1, [Define if libslirp is available])
+fi
+AM_CONDITIONAL([HAVE_SLIRP], test "$have_slirp" = yes)
 
 dnl Checks for header files.
 AC_HEADER_DIRENT
@@ -1055,6 +1082,9 @@ if [[ "x$WANT_ETHERNET" = "xyes" ]]; then
     else
       AC_MSG_WARN([Ethernet won't work without TunTap driver for Mac OS X. See http://tuntaposx.sourceforge.net/])
     fi
+    HAVE_ETHERNET="yes"
+  elif [[ "x$have_slirp" = "xyes" ]]; then
+    AC_DEFINE([ETHERNET_SUPPORT], 1)
     HAVE_ETHERNET="yes"
   else
     AC_MSG_WARN([Ethernet interface not supported on your system])

@@ -22,6 +22,8 @@
  */
 
 #include <cassert>
+#include <cerrno>
+#include <sys/time.h>
 #include "cpu_emulation.h"
 #include "main.h"
 #include "ethernet.h"
@@ -54,12 +56,15 @@
 #  endif
 #endif
 
+#ifdef HAVE_SLIRP
+#include "ethernet_slirp.h"
+#endif
 
 /*
  * Configuration zone ends
  **************************/
 
-int ETHERNETDriver::pending_interrupts;
+std::atomic<int> ETHERNETDriver::pending_interrupts(0);
 
 int32 ETHERNETDriver::dispatch(uint32 fncode)
 {
@@ -123,7 +128,7 @@ int32 ETHERNETDriver::dispatch(uint32 fncode)
 				int dev_bit = getParameter(0);
 				if (dev_bit == 0) {
 					// dev_bit = 0 means "tell me what devices want me to serve their interrupts"
-					ret = pending_interrupts;
+					ret = pending_interrupts.load(std::memory_order_acquire);
 				}
 				else {
 					// otherwise the set bit means "I'm acknowledging this device's interrupt"
@@ -145,8 +150,21 @@ int32 ETHERNETDriver::dispatch(uint32 fncode)
 						return 0;
 					}
 					D(bug("ETH%d: IRQ acknowledged", ethX));
-					// Acknowledge interrupt to reception thread
+					/*
+					 * Acknowledge interrupt to reception thread.  The flag
+					 * records the ack under the lock so it is not lost if
+					 * the guest finishes its interrupt routine before that
+					 * thread has started waiting.
+					 */
+					pthread_mutex_lock(&handler->intLock);
+					handler->intAcked = true;
+					/* Retire the acknowledged bit before waking the receiver.
+					 * This lets a batching guest distinguish the old packet from
+					 * a newly queued one without waiting for the host thread to run.
+					 */
+					pending_interrupts.fetch_and(~dev_bit, std::memory_order_release);
 					pthread_cond_signal(&handler->intAck);
+					pthread_mutex_unlock(&handler->intLock);
 					ret = 0;
 				}
 			}
@@ -398,10 +416,16 @@ void ETHERNETDriver::sendPacket(int ethX, memptr buffer, uint32 len)
  */
 bool ETHERNETDriver::init(void)
 {
-	pending_interrupts = 0;
+	pending_interrupts.store(0, std::memory_order_release);
 
 	for(int i=0; i<MAX_ETH; i++) {
-		Handler *handler = new ETHERNET_HANDLER_CLASSNAME(i);
+		Handler *handler;
+#ifdef HAVE_SLIRP
+		if (strncmp(bx_options.ethernet[i].type, "slirp", 5) == 0)
+			handler = new SlirpEthernetHandler(i);
+		else
+#endif
+			handler = new ETHERNET_HANDLER_CLASSNAME(i);
 		if ( handler->open() ) {
 			handlers[i] = handler;
 		}
@@ -490,8 +514,11 @@ bool ETHERNETDriver::startThread(int ethX)
 
 		pthread_attr_init(&attr);
 		pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_JOINABLE);
-		if (pthread_create(&handler->handlingThread, &attr, receiveFunc, handler) < 0)
+		int error = pthread_create(&handler->handlingThread, &attr, receiveFunc, handler);
+		pthread_attr_destroy(&attr);
+		if (error != 0)
 		{
+			handler->handlingThread = 0;
 			D(bug("ETH%d: WARNING: Cannot start ETHERNETDriver thread", ethX));
 			return false;
 		}
@@ -511,11 +538,38 @@ void ETHERNETDriver::stopThread(Handler *handler)
 		D(bug("ETH%d: Stop thread", handler->ethX));
 
 		pthread_cancel(handler->handlingThread);
-#ifndef __APPLE__ /* seems to hang :( */
-		pthread_join(handler->handlingThread, NULL);
-#endif
+		if (handler->joinReceiverOnStop())
+			pthread_join(handler->handlingThread, NULL);
 		handler->handlingThread = 0;
 	}
+}
+
+
+/*
+ *  Raise the Ethernet interrupt at the configured level
+ */
+void ETHERNETDriver::triggerInterrupt()
+{
+	// Ethernet runs at interrupt level 3 by default but can be reconfigured
+	switch (bx_options.ethernet[0].intLevel)
+	{
+	default:
+	case 3:
+		TriggerInt3();
+		break;
+	case 4:
+		TriggerVBL();
+		break;
+	case 5:
+		TriggerInt5();
+		break;
+	}
+}
+
+
+void ETHERNETDriver::unlockIntLock(void *arg)
+{
+	pthread_mutex_unlock(&((Handler *)arg)->intLock);
 }
 
 
@@ -548,27 +602,44 @@ void *ETHERNETDriver::receiveFunc(void *arg)
 		
 		/* but needs to be triggered, anyway */
 		pthread_mutex_lock(&handler->intLock);
-		pending_interrupts |= (1 << handler->ethX);
-		// Ethernet runs at interrupt level 3 by default but can be reconfigured
-		switch (bx_options.ethernet[0].intLevel)
-		{
-		default:
-		case 3:
-			TriggerInt3();
-			break;
-		case 4:
-			TriggerVBL();
-			break;
-		case 5:
-			TriggerInt5();
-			break;
-		}
+		/* stopThread() cancels us inside the wait, which reacquires intLock */
+		pthread_cleanup_push(unlockIntLock, handler);
+		handler->intAcked = false;
+		pending_interrupts.fetch_or(1 << handler->ethX, std::memory_order_release);
+		triggerInterrupt();
 		// Wait for interrupt acknowledge (m68k network driver read interrupt to finish)
-		D(bug("ETH%d: waiting for int acknowledge with pending irq mask %02x", handler->ethX, pending_interrupts));
-		pthread_cond_wait(&handler->intAck, &handler->intLock);
-		pending_interrupts &= ~(1 << handler->ethX);
-		pthread_mutex_unlock(&handler->intLock);
-		D(bug("ETH%d: int acknowledged, pending irq mask now %02x", handler->ethX, pending_interrupts));
+		D(bug("ETH%d: waiting for int acknowledge with pending irq mask %02x", handler->ethX,
+			pending_interrupts.load(std::memory_order_acquire)));
+		bool reported = false;
+		while (!handler->intAcked) {
+			struct timeval now;
+			struct timespec deadline;
+			gettimeofday(&now, NULL);
+			deadline.tv_sec = now.tv_sec + 1;
+			deadline.tv_nsec = now.tv_usec * 1000;
+			if (pthread_cond_timedwait(&handler->intAck, &handler->intLock, &deadline) != ETIMEDOUT)
+				continue;
+			/*
+			 * The guest driver can drop an interrupt without acking it
+			 * (nfeth ignores one that arrives while its handler is
+			 * already running).  Raise it again rather than stall
+			 * reception forever.  The interrupt flag is not counted, so
+			 * this cannot queue up duplicates for a guest that is
+			 * merely slow.
+			 */
+			if (!reported) {
+				panicbug("ETH%d: interrupt not acknowledged after 1s, raising it again", handler->ethX);
+				reported = true;
+			}
+			triggerInterrupt();
+		}
+		/* XIF_IRQ clears this synchronously.  Keep the operation idempotent
+		 * for shutdown/error paths and older guests.
+		 */
+		pending_interrupts.fetch_and(~(1 << handler->ethX), std::memory_order_release);
+		pthread_cleanup_pop(1);
+		D(bug("ETH%d: int acknowledged, pending irq mask now %02x", handler->ethX,
+			pending_interrupts.load(std::memory_order_acquire)));
 	}
 
 	return 0;

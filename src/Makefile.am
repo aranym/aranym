@@ -15,7 +15,7 @@ if SDL_GUI
 AM_CPPFLAGS += -I$(srcdir)/gui-sdl
 endif
 
-CFLAGS_NOWARN = $(DBGSP) $(ARCHFLAGS) $(SDL_CFLAGS) $(ZLIB_CFLAGS) $(DISASM_CFLAGS)
+CFLAGS_NOWARN = $(DBGSP) $(ARCHFLAGS) $(SDL_CFLAGS) $(ZLIB_CFLAGS) $(DISASM_CFLAGS) $(SLIRP_CFLAGS)
 AM_CFLAGS = $(CFLAGS_NOWARN) $(WFLAGS)
 AM_CXXFLAGS = $(CFLAGS_NOWARN) $(WFLAGS)
 AM_OBJCFLAGS = $(CFLAGS_NOWARN) $(WFLAGS)
@@ -26,7 +26,7 @@ SUFFIXES = .M
 	$(AM_V_CXX)$(CXX) -x objective-c++ $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o $@ $<
 AM_LDFLAGS = $(ARCHFLAGS)
 
-LIBS = @LIBS@ $(SDL_LIBS) $(JPEG_LIBS) $(ZLIB_LIBS) $(DISASM_LIBS)
+LIBS = @LIBS@ $(SDL_LIBS) $(JPEG_LIBS) $(ZLIB_LIBS) $(DISASM_LIBS) $(SLIRP_LIBS)
 
 BEOS_RESOURCES = $(srcdir)/Unix/beos/aranym.rdef
 
@@ -367,6 +367,9 @@ endif
 
 if ETHERNET_SUPPORT
 aranym_SOURCES += natfeat/ethernet.cpp natfeat/ethernet.h
+if HAVE_SLIRP
+aranym_SOURCES += natfeat/ethernet_slirp.cpp natfeat/ethernet_slirp.h
+endif
 endif
 if HOSTFS_SUPPORT
 aranym_SOURCES += natfeat/hostfs.cpp natfeat/hostfs.h
