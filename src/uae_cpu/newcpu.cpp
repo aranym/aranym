@@ -690,7 +690,11 @@ int m68k_move2c (int regno, uae_u32 *regp)
 #ifdef USE_JIT
 		 set_cache_state(regs.cacr & 0x8000);
 		 if (*regp & 0x08) {	/* Just to be on the safe side */
+#if defined(CPU_aarch64)
+			flush_icache(0);
+#else
 			flush_icache();
+#endif
 		 }
 #endif
 		 break;
@@ -1099,6 +1103,15 @@ void m68k_emulop(uae_u32 opcode)
 	save_regs(r);
 	if (EmulOp(opcode, &r))
 		restore_regs(r);
+}
+
+bool m68k_emulop_checked(uae_u32 opcode)
+{
+    M68kRegisters r;
+    save_regs(r);
+    const bool completed=EmulOp(opcode,&r);
+    if(completed) restore_regs(r);
+    return completed;
 }
 
 void m68k_natfeat_id(void)

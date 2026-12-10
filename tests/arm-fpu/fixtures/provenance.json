@@ -1,0 +1,17 @@
+{
+  "compiler": "m68k-atari-mint-gcc (MiNT 20230719) 4.6.4",
+  "source_sha256": {
+    "guest/benchmark.c": "cab455901f38cd6bd0ed1344b12c930302eeaacdc6174e041292c744ec7c9434",
+    "guest/emulop.c": "0f7a7e4dcf89aa9443f5e39a2a0856a61073318f98ad03faa1bcb02b5d1cbac9",
+    "guest/probe.S": "1104aad10ea2b6453fd2d6919aaa71f9c74ae2939d13966e98f22cbde25e4e94",
+    "guest/probe.c": "a5ccf2bf5724a2aedbed62637d94116278ee10b3d351a1c3e48e67b68f15eda8",
+    "../arm64-guest/guest/emulop-jit.S": "04ec1860275ec258f9fd03cf3131173415bb881bb202537ee3e9ef0525f562e4"
+  },
+  "guest_sha256": {
+    "EMUFOFF.PRG": "198ff8b6c68fae43efd672fdec3a7704469c0375571d8f8c056634272105f250",
+    "FPUBENCH.PRG": "82344dca08c6ae2168c1ae97036fe87fd41b6c04faa4c460f5c83b2d87d64f47",
+    "EMUFON.PRG": "1dcf9cf116aaab13c69dcc4e6e6b0a339a82bb6ed68bbf30aaafd0ff302d62aa",
+    "FPU.PRG": "6903d5c9eec0561e47ea484c1d5ff9ffbe89a7bae509c0a6cbc639f6964eb07e",
+    "EMUFNEG.PRG": "72145e36baaf2ccb1242ea581a6d440193f94a1690350f1e45406fb0dc0ec185"
+  }
+}

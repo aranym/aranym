@@ -1,0 +1,29 @@
+{
+  "compiler": "m68k-atari-mint-gcc (MiNT 20230719) 4.6.4",
+  "build_recipe": "tests/arm64-guest/build-fixtures.py",
+  "guest_sha256": {
+    "EMUON.PRG": "26b373cc0d2000b328056166701bd9b11f33b6fbf28bba6f838735e276c1d1ab",
+    "EMUOFF.PRG": "7c37f23300b08c9c5d8e3743f9c699b76b6318e4d084a11e46865a88a07cefb6",
+    "MASTER.PRG": "c02518e85c3a964c220bfc4acd6a7adf9f07dd34a94b520cb2ff462e10fdb3a7",
+    "MVBL.PRG": "b7a0a3da05388b9599522b0aafbd6355e92016778a84d79b2be8b51a9d25a45a",
+    "MMFP.PRG": "0804e34a133d6cf54c9a066a5069f7dc3f7c78a10e319024601c103c77af6e5e",
+    "INVALID.PRG": "5261fb23f1f005be346276e251c07e2477b45b13d23b148796447dbdc290014e",
+    "TRACE.PRG": "10b80495131af2ecc027ff1a6a92e4ced2f4c92d7b3a44548896c86e411e2b12",
+    "EMUNEG.PRG": "9afadc4af927aefac4e18e0eafa4c8febb9d90f7a408a1a6364fbb228e797e6f",
+    "ARMFPU.PRG": "859f4d2431e264234401f549a4412be73ea380b8c97dedbc601d6380ebde8370"
+  },
+  "source_sha256": {
+    "tests/arm64-guest/guest/arm64-fpu.S": "9035ff5499492fa49a8397427559b6759693558006f57ec29a8f0859fa78af5c",
+    "tests/arm64-guest/guest/arm64-fpu.c": "36244df49f91122a3368a5278a2ca4e5018a8f3b40289136830af6ddbdf4ca5b",
+    "tests/arm64-guest/guest/emulop-jit.S": "04ec1860275ec258f9fd03cf3131173415bb881bb202537ee3e9ef0525f562e4",
+    "tests/arm64-guest/guest/emulop-jit.c": "f1374ab252d44b97c0a49aa974491874c03290978da180a6f5cfbd752f124133",
+    "tests/arm64-guest/guest/invalidation.S": "a83fc2011fdaadec1fca630f716f2b50d6da45fd8d9ee3b04b2d1682b7cafac1",
+    "tests/arm64-guest/guest/invalidation.c": "fbf29c8bba859a1cd14e032705b9e37580124f282afb8e4719d425d521326219",
+    "tests/arm64-guest/guest/irq-arbitration.S": "6fc4f8da6d037961bd963021b202679e2feac2210bc138f1510b5ca9902f0535",
+    "tests/arm64-guest/guest/irq-arbitration.c": "fe5222484120ce7c92aba37b2311c67f07468e503404dc7312fbf0d14300d696",
+    "tests/arm64-guest/guest/master-bridge.S": "dad546c0617fc212774ef0ce96e2d9d5384cedaec405736f5f36f34cba93dca1",
+    "tests/arm64-guest/guest/master-bridge.c": "ae89e5bf8aedcd7ed3798bc49a8142f2a9249e32cbb6a81c5ef78a664942827f",
+    "tests/arm64-guest/guest/trace.S": "d0bf78391529b3569fc3892e348fddacf673191012763e5a86f75873ca29fd1b",
+    "tests/arm64-guest/guest/trace.c": "7a6445c305adc18ae95c64456a4bfb4bb2ccf3187e6b1db577b2b9fbf45d3b1c"
+  }
+}

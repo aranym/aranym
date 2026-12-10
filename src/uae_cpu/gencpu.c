@@ -980,6 +980,14 @@ static int source_is_imm1_8 (struct instr *i)
     return i->stype == 3;
 }
 
+/* the AArch64 JIT's flush_icache() takes an argument (unused) */
+static const char flush_icache_call[] =
+	"#if defined(CPU_aarch64)\n"
+	"\t\tflush_icache(0);\n"
+	"#else\n"
+	"\t\tflush_icache();\n"
+	"#endif\n";
+
 static void gen_opcode (unsigned long int opcode)
 {
     struct instr *curi = table68k + opcode;
@@ -2339,43 +2347,37 @@ static void gen_opcode (unsigned long int opcode)
      case i_CINVL:
 	printf ("\tflush_internals();\n");
         printf("#ifdef USE_JIT\n");
- 	printf ("\tif (real_opcode&0x80)\n"
-		"\t\tflush_icache();\n");
+ 	printf ("\tif (real_opcode&0x80)\n%s", flush_icache_call);
 	printf("#endif\n");
 	break;
      case i_CINVP:
 	printf ("\tflush_internals();\n");
         printf("#ifdef USE_JIT\n");
-	printf ("\tif (real_opcode&0x80)\n"
-		"\t\tflush_icache();\n");
+	printf ("\tif (real_opcode&0x80)\n%s", flush_icache_call);
 	printf("#endif\n");
 	break;
      case i_CINVA:
 	printf ("\tflush_internals();\n");
         printf("#ifdef USE_JIT\n");
-	printf ("\tif (real_opcode&0x80)\n"
-		"\t\tflush_icache();\n");
+	printf ("\tif (real_opcode&0x80)\n%s", flush_icache_call);
 	printf("#endif\n");
 	break;
      case i_CPUSHL:
 	printf ("\tflush_internals();\n");
         printf("#ifdef USE_JIT\n");
-	printf ("\tif (real_opcode&0x80)\n"
-		"\t\tflush_icache();\n");
+	printf ("\tif (real_opcode&0x80)\n%s", flush_icache_call);
 	printf("#endif\n");
 	break;
      case i_CPUSHP:
 	printf ("\tflush_internals();\n");
         printf("#ifdef USE_JIT\n");
-	printf ("\tif (real_opcode&0x80)\n"
-		"\t\tflush_icache();\n");
+	printf ("\tif (real_opcode&0x80)\n%s", flush_icache_call);
 	printf("#endif\n");
 	break;
      case i_CPUSHA:
 	printf ("\tflush_internals();\n");
         printf("#ifdef USE_JIT\n");
-	printf ("\tif (real_opcode&0x80)\n"
-		"\t\tflush_icache();\n");
+	printf ("\tif (real_opcode&0x80)\n%s", flush_icache_call);
 	printf("#endif\n");
 	break;
      case i_MOVE16:
@@ -2422,7 +2424,11 @@ static void gen_opcode (unsigned long int opcode)
      case i_EMULOP:
 	printf ("\n");
 	swap_opcode ();
+	printf ("#if defined(CPU_aarch64)\n");
+	printf ("\tif (!m68k_emulop_checked(opcode)) return;\n");
+	printf ("#else\n");
 	printf ("\tm68k_emulop(opcode);\n");
+	printf ("#endif\n");
 	break;
 
      case i_NATFEAT_ID:
