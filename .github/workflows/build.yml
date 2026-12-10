@@ -80,8 +80,7 @@ jobs:
           packages: >-
             autoconf automake make gcc-core gcc-g++ pkg-config git
             libusb1.0-devel zlib-devel libjpeg-devel
-            mingw64-x86_64-SDL2 mingw64-x86_64-SDL2_image
-            zip
+            curl zip
       - name: Build
         run: bash .github/scripts/build-windows.sh
       - uses: actions/upload-artifact@v4

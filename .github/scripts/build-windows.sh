@@ -11,7 +11,33 @@ set -e
 . .github/scripts/env.sh
 
 datefile=version_date.h
-MINGW_ROOT=/usr/x86_64-w64-mingw32/sys-root/mingw
+
+# The official MinGW builds of SDL2 and SDL2_image. Cygwin's
+# mingw64-x86_64-SDL2 package is stuck at SDL 2.0.7 (2017).
+SDL2_VERSION=2.32.10
+SDL2_SHA256=83a5d74012311edc3c0d40ea6faecbe57ad692aa033fa5dc273cc937e3938ff2
+SDL2_IMAGE_VERSION=2.8.12
+SDL2_IMAGE_SHA256=85a03645d05c59aa3e76a05347fb94887e4e34d23bae6dd22aa3571a2dde9012
+MINGW_ROOT=/opt/sdl2-mingw/x86_64-w64-mingw32
+
+# fetch <url> <sha256>: download and unpack a MinGW development tarball
+# into MINGW_ROOT
+fetch()
+{
+	local url=$1 sha256=$2 tmp=`mktemp -d`
+	curl -sSfL --retry 3 -o "$tmp/devel.tar.gz" "$url"
+	echo "$sha256 *$tmp/devel.tar.gz" | sha256sum -c -
+	tar -xzf "$tmp/devel.tar.gz" -C "$tmp"
+	mkdir -p "$MINGW_ROOT"
+	cp -a "$tmp"/*/x86_64-w64-mingw32/. "$MINGW_ROOT"
+	rm -rf "$tmp"
+}
+echo "::group::SDL2 $SDL2_VERSION, SDL2_image $SDL2_IMAGE_VERSION"
+rm -rf "$MINGW_ROOT"
+fetch https://github.com/libsdl-org/SDL/releases/download/release-$SDL2_VERSION/SDL2-devel-$SDL2_VERSION-mingw.tar.gz $SDL2_SHA256
+fetch https://github.com/libsdl-org/SDL_image/releases/download/release-$SDL2_IMAGE_VERSION/SDL2_image-devel-$SDL2_IMAGE_VERSION-mingw.tar.gz $SDL2_IMAGE_SHA256
+"$MINGW_ROOT/bin/sdl2-config" --version
+echo "::endgroup::"
 CONFIGURE_ARGS="--prefix=/usr --enable-usbhost --with-sdl2-prefix=$MINGW_ROOT"
 JOBS=`nproc`
 
