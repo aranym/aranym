@@ -186,7 +186,7 @@ class HostScreen: public DirtyRects
 	void grabTheMouse();
 	void releaseTheMouse();
 	void RememberAtariMouseCursorPosition();
-	void RestoreAtariMouseCursorPosition();
+	void RestoreAtariMouseCursorPosition(int xpos, int ypos);
 	bool HasInputFocus();
 	bool HasMouseFocus();
 

@@ -937,20 +937,16 @@ SDL_bool HostScreen::grabMouse(SDL_bool grab)
 
 void HostScreen::grabTheMouse()
 {
-#if DEBUG
-	int x,y;
+	// Read the host cursor position before grabbing: in relative mode
+	// SDL may warp the hidden cursor to the window center.
+	int x, y;
 	SDL_GetMouseState(&x, &y);
 	D(bug("grabTheMouse: mouse grab at window position [%d,%d]", x, y));
-#endif
 	hideMouse(SDL_TRUE);
 	grabMouse(SDL_TRUE);
-#if SDL_VERSION_ATLEAST(2, 0, 0)
-	// in relative mode the host cursor position is meaningless
-	// (SDL may have warped it to the window center)
-	if (SDL_GetRelativeMouseMode())
-		return;
-#endif
-	RestoreAtariMouseCursorPosition();
+	// move the Atari pointer to where the host cursor entered or clicked
+	RememberAtariMouseCursorPosition();
+	RestoreAtariMouseCursorPosition(x, y);
 }
 
 
@@ -986,17 +982,23 @@ void HostScreen::RememberAtariMouseCursorPosition()
 }
 
 // reposition the Atari mouse cursor to match the host mouse cursor position
-void HostScreen::RestoreAtariMouseCursorPosition()
+void HostScreen::RestoreAtariMouseCursorPosition(int xpos, int ypos)
 {
-	int xpos, ypos;
-	SDL_GetMouseState(&xpos, &ypos);
 	if (atari_mouse_xpos >= 0 && atari_mouse_ypos >= 0) {
 		D(bug("Restoring mouse cursor pointer to [%d, %d]", xpos, ypos));
 		int delta_x = xpos - atari_mouse_xpos;
 		int delta_y = ypos - atari_mouse_ypos;
 		if (delta_x || delta_y) {
 			D(bug("RestoreAtariMouse: %d,%d atari %d,%d delta %d,%d", xpos, ypos, atari_mouse_xpos, atari_mouse_ypos, delta_x, delta_y));
-			getIKBD()->SendMouseMotion(delta_x, delta_y, 0, true);
+			// Set the Line-A position directly if possible: mouse packets
+			// take effect only once the Atari has processed them, and until
+			// then the window edge checks in process_mouse_event() would
+			// see the old position and release the grab again.
+			ARADATA *ara = getARADATA();
+			if (ara->canSetAtariMousePosition())
+				ara->setAtariMousePosition(xpos, ypos);
+			else
+				getIKBD()->SendMouseMotion(delta_x, delta_y, 0, true);
 		}
 	}
 }

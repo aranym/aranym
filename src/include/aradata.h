@@ -38,6 +38,8 @@ public:
 	virtual uint8 handleRead(memptr addr);
 	virtual void handleWrite(memptr addr, uint8 value);
 	bool isAtariMouseDriver()	{ return abase != 0 || mouseDriver; }
+	// setAtariMousePosition() moves the Atari pointer (via Line-A)
+	bool canSetAtariMousePosition()	{ return abase != 0; }
 	int getAtariMouseX();
 	int getAtariMouseY();
 	void setAtariMousePosition(int x, int y);
