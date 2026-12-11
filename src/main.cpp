@@ -380,6 +380,14 @@ bool InitAll(void)
 		putenv((char *)"CYGWIN=nodosfilewarning");
 #endif
 
+#ifdef SDL_HINT_LOGGING
+	// ARAnyM does not use SDL_Log(), but some SDL releases leave debug
+	// messages in it (SDL 2.32.10 logs every relative mouse motion on
+	// Windows), which flood the console. The SDL_LOGGING environment
+	// variable still overrides this.
+	SDL_SetHint(SDL_HINT_LOGGING, "app=warn");
+#endif
+
  	int sdlInitParams = SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK
 		| SDL_INIT_NOPARACHUTE;
 #if defined(NFCDROM_SUPPORT) && !SDL_VERSION_ATLEAST(2, 0, 0)
