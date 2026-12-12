@@ -30,8 +30,6 @@
 
 #ifdef HAVE_DISASM_X86 /* rest of file */
 
-#ifdef DISASM_USE_OPCODES
-
 #include <dis-asm.h>
 
 /*
@@ -45,13 +43,6 @@ extern int print_insn_i386               (bfd_vma, disassemble_info *);
 #ifdef __cplusplus
 }
 #endif
-
-#else
-
-#include "disasm-x86.h"
-#include "disasm-builtin.h"
-
-#endif /* DISASM_USE_OPCODES */
 
 struct opcodes_info {
 	char linebuf[128];
@@ -95,7 +86,6 @@ const uint8 *x86_disasm(const uint8 *ainstr, char *buf, int allbytes)
 	info.linepos = 0;
 	info.bufsize = sizeof(info.linebuf);
 	info.opcodes_info = &ainfo;
-#ifdef DISASM_USE_OPCODES
 	INIT_DISASSEMBLE_INFO(*info.opcodes_info, &info, opcodes_printf);
 	ainfo.buffer = (bfd_byte *)ainstr;
 	ainfo.buffer_length = 15; // largest instruction size on x86
@@ -108,12 +98,6 @@ const uint8 *x86_disasm(const uint8 *ainstr, char *buf, int allbytes)
 #endif
 	disassemble_init_for_target(&ainfo);
 	len = print_insn_i386(ainfo.buffer_vma, &ainfo);
-#endif
-
-#ifdef DISASM_USE_BUILTIN
-	x86_disassemble_init(&info.opcodes_info, &info, opcodes_printf);
-	len = x86_print_insn((bfd_vma)ainstr, info.opcodes_info);
-#endif
 
 	info.linebuf[info.linepos] = '\0';
 

@@ -96,7 +96,6 @@ static int opcodes_printf(void *info, const char *format, ...)
 #else
 
 #include "disasm-bfd.h"
-#include "disasm-builtin.h"
 
 #endif /* DISASM_USE_OPCODES */
 

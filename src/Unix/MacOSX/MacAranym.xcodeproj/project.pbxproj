@@ -430,14 +430,10 @@
 		8C21E5A322BF48F600033271 /* shellparse.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C21E5A022BF48E900033271 /* shellparse.cpp */; };
 		8C21E5A422BF48F700033271 /* shellparse.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C21E5A022BF48E900033271 /* shellparse.cpp */; };
 		8C21E5A522BF48F900033271 /* shellparse.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C21E5A022BF48E900033271 /* shellparse.cpp */; };
-		8C54C7DD20B45A2D007744DD /* disasm-x86-builtin.c in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7D920B4597B007744DD /* disasm-x86-builtin.c */; };
 		8C54C7DE20B45A41007744DD /* disasm-x86.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7DB20B459A0007744DD /* disasm-x86.cpp */; };
 		8C54C7DF20B45A64007744DD /* disasm-x86.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7DB20B459A0007744DD /* disasm-x86.cpp */; };
-		8C54C7E020B45A71007744DD /* disasm-x86-builtin.c in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7D920B4597B007744DD /* disasm-x86-builtin.c */; };
 		8C54C7E120B45A8B007744DD /* disasm-x86.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7DB20B459A0007744DD /* disasm-x86.cpp */; };
-		8C54C7E220B45A8B007744DD /* disasm-x86-builtin.c in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7D920B4597B007744DD /* disasm-x86-builtin.c */; };
 		8C54C7E320B45AAC007744DD /* disasm-x86.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7DB20B459A0007744DD /* disasm-x86.cpp */; };
-		8C54C7E420B45AAC007744DD /* disasm-x86-builtin.c in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7D920B4597B007744DD /* disasm-x86-builtin.c */; };
 		8C5BB711205DBC76000B8CFC /* logo.bmp in Resources */ = {isa = PBXBuildFile; fileRef = B449DA000D2A9212005F0CC6 /* logo.bmp */; };
 		8C5BB712205DBC76000B8CFC /* aranym.icns in Resources */ = {isa = PBXBuildFile; fileRef = 1736B0FD0C70ED5900C56FAF /* aranym.icns */; };
 		8C5BB713205DBC76000B8CFC /* aranym.nib in Resources */ = {isa = PBXBuildFile; fileRef = B428FAF50C7BA7100039CA66 /* aranym.nib */; };
@@ -1233,7 +1229,6 @@
 		8C21E59922BF46B200033271 /* parallel_pipe.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = parallel_pipe.h; sourceTree = "<group>"; };
 		8C21E59A22BF46E300033271 /* parallel_pipe.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = parallel_pipe.cpp; path = ../../parallel_pipe.cpp; sourceTree = SOURCE_ROOT; };
 		8C21E5A022BF48E900033271 /* shellparse.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = shellparse.cpp; path = ../../shellparse.cpp; sourceTree = SOURCE_ROOT; };
-		8C54C7D920B4597B007744DD /* disasm-x86-builtin.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = "disasm-x86-builtin.c"; path = "../../disasm/disasm-x86-builtin.c"; sourceTree = "<group>"; };
 		8C54C7DB20B459A0007744DD /* disasm-x86.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = "disasm-x86.cpp"; path = "../../disasm/disasm-x86.cpp"; sourceTree = "<group>"; };
 		8C5BB71A205DBCFD000B8CFC /* nf_hostexec.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = nf_hostexec.cpp; sourceTree = "<group>"; };
 		8C5BB71F205DBD31000B8CFC /* nf_hostexec.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = nf_hostexec.h; sourceTree = "<group>"; };
@@ -1483,7 +1478,6 @@
 				B426E0EF19D88567003EEB83 /* disasm-builtin.cpp */,
 				B426E0F019D88567003EEB83 /* disasm-glue.cpp */,
 				8C54C7DB20B459A0007744DD /* disasm-x86.cpp */,
-				8C54C7D920B4597B007744DD /* disasm-x86-builtin.c */,
 				17798CE90A652B50009733EB /* dsp.cpp */,
 				17EC07DF0ECB762900100ED7 /* dsp_core.c */,
 				17EC07E00ECB762900100ED7 /* dsp_cpu.c */,
@@ -2439,7 +2433,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				8C54C7E320B45AAC007744DD /* disasm-x86.cpp in Sources */,
-				8C54C7E420B45AAC007744DD /* disasm-x86-builtin.c in Sources */,
 				1778A4E61555AA530005B336 /* fpu_mpfr.cpp in Sources */,
 				1778A4681555A8A70005B336 /* ethernet.cpp in Sources */,
 				1778A4691555A8A70005B336 /* ethernet_darwin.cpp in Sources */,
@@ -2574,7 +2567,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				8C54C7E020B45A71007744DD /* disasm-x86-builtin.c in Sources */,
 				8C54C7DF20B45A64007744DD /* disasm-x86.cpp in Sources */,
 				17648A1A154F377A005C21BC /* fpu_uae.cpp in Sources */,
 				B4A9EC080C5B3C3900C156C3 /* ethernet.cpp in Sources */,
@@ -2711,7 +2703,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				8C54C7DE20B45A41007744DD /* disasm-x86.cpp in Sources */,
-				8C54C7DD20B45A2D007744DD /* disasm-x86-builtin.c in Sources */,
 				B4A9EC060C5B3C1400C156C3 /* ethernet.cpp in Sources */,
 				B4A9EC070C5B3C1400C156C3 /* ethernet_darwin.cpp in Sources */,
 				175822820A6554CE00EEE78F /* parameters_MacOSX.cpp in Sources */,
@@ -2846,7 +2837,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				8C54C7E120B45A8B007744DD /* disasm-x86.cpp in Sources */,
-				8C54C7E220B45A8B007744DD /* disasm-x86-builtin.c in Sources */,
 				8C5BB723205DBE45000B8CFC /* nf_scsidrv.cpp in Sources */,
 				17BAC50F28EAD1C20031CE01 /* bootos_netbsd.cpp in Sources */,
 				8CF5F79D23BC539A00B83889 /* nfosmesa_calls.cpp in Sources */,

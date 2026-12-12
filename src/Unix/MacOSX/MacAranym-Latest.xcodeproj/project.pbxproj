@@ -424,14 +424,10 @@
 		8C21E5A322BF48F600033271 /* shellparse.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C21E5A022BF48E900033271 /* shellparse.cpp */; };
 		8C21E5A422BF48F700033271 /* shellparse.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C21E5A022BF48E900033271 /* shellparse.cpp */; };
 		8C21E5A522BF48F900033271 /* shellparse.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C21E5A022BF48E900033271 /* shellparse.cpp */; };
-		8C54C7DD20B45A2D007744DD /* disasm-x86-builtin.c in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7D920B4597B007744DD /* disasm-x86-builtin.c */; };
 		8C54C7DE20B45A41007744DD /* disasm-x86.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7DB20B459A0007744DD /* disasm-x86.cpp */; };
 		8C54C7DF20B45A64007744DD /* disasm-x86.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7DB20B459A0007744DD /* disasm-x86.cpp */; };
-		8C54C7E020B45A71007744DD /* disasm-x86-builtin.c in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7D920B4597B007744DD /* disasm-x86-builtin.c */; };
 		8C54C7E120B45A8B007744DD /* disasm-x86.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7DB20B459A0007744DD /* disasm-x86.cpp */; };
-		8C54C7E220B45A8B007744DD /* disasm-x86-builtin.c in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7D920B4597B007744DD /* disasm-x86-builtin.c */; };
 		8C54C7E320B45AAC007744DD /* disasm-x86.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7DB20B459A0007744DD /* disasm-x86.cpp */; };
-		8C54C7E420B45AAC007744DD /* disasm-x86-builtin.c in Sources */ = {isa = PBXBuildFile; fileRef = 8C54C7D920B4597B007744DD /* disasm-x86-builtin.c */; };
 		8C5BB71B205DBCFD000B8CFC /* nf_hostexec.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C5BB71A205DBCFD000B8CFC /* nf_hostexec.cpp */; };
 		8C5BB71C205DBCFD000B8CFC /* nf_hostexec.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C5BB71A205DBCFD000B8CFC /* nf_hostexec.cpp */; };
 		8C5BB71D205DBCFD000B8CFC /* nf_hostexec.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8C5BB71A205DBCFD000B8CFC /* nf_hostexec.cpp */; };
@@ -1127,7 +1123,6 @@
 		8C21E59922BF46B200033271 /* parallel_pipe.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = parallel_pipe.h; sourceTree = "<group>"; };
 		8C21E59A22BF46E300033271 /* parallel_pipe.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = parallel_pipe.cpp; path = ../../parallel_pipe.cpp; sourceTree = SOURCE_ROOT; };
 		8C21E5A022BF48E900033271 /* shellparse.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = shellparse.cpp; path = ../../shellparse.cpp; sourceTree = SOURCE_ROOT; };
-		8C54C7D920B4597B007744DD /* disasm-x86-builtin.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = "disasm-x86-builtin.c"; path = "../../disasm/disasm-x86-builtin.c"; sourceTree = "<group>"; };
 		8C54C7DB20B459A0007744DD /* disasm-x86.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = "disasm-x86.cpp"; path = "../../disasm/disasm-x86.cpp"; sourceTree = "<group>"; };
 		8C5BB71A205DBCFD000B8CFC /* nf_hostexec.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = nf_hostexec.cpp; sourceTree = "<group>"; };
 		8C5BB71F205DBD31000B8CFC /* nf_hostexec.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = nf_hostexec.h; sourceTree = "<group>"; };
@@ -1346,7 +1341,6 @@
 				B426E0EF19D88567003EEB83 /* disasm-builtin.cpp */,
 				B426E0F019D88567003EEB83 /* disasm-glue.cpp */,
 				8C54C7DB20B459A0007744DD /* disasm-x86.cpp */,
-				8C54C7D920B4597B007744DD /* disasm-x86-builtin.c */,
 				17798CE90A652B50009733EB /* dsp.cpp */,
 				17EC07DF0ECB762900100ED7 /* dsp_core.c */,
 				17EC07E00ECB762900100ED7 /* dsp_cpu.c */,
@@ -2149,7 +2143,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				8C54C7E320B45AAC007744DD /* disasm-x86.cpp in Sources */,
-				8C54C7E420B45AAC007744DD /* disasm-x86-builtin.c in Sources */,
 				1778A4E61555AA530005B336 /* fpu_mpfr.cpp in Sources */,
 				1778A4681555A8A70005B336 /* ethernet.cpp in Sources */,
 				1778A4691555A8A70005B336 /* ethernet_darwin.cpp in Sources */,
@@ -2397,7 +2390,6 @@
 				B4A9EC090C5B3C3900C156C3 /* ethernet_darwin.cpp in Sources */,
 				F83B575F0C8B143300BA68D4 /* SDLHotkeysRefresh.M in Sources */,
 				17F10C651066C16500BDE380 /* clipbrd_darwin.M in Sources */,
-				8C54C7E020B45A71007744DD /* disasm-x86-builtin.c in Sources */,
 				8C54C7DF20B45A64007744DD /* disasm-x86.cpp in Sources */,
 				B426E0F219D88567003EEB83 /* disasm-builtin.cpp in Sources */,
 				B426E0F619D88567003EEB83 /* disasm-glue.cpp in Sources */,
@@ -2533,7 +2525,6 @@
 				F83B575E0C8B143300BA68D4 /* SDLHotkeysRefresh.M in Sources */,
 				17F10C641066C16500BDE380 /* clipbrd_darwin.M in Sources */,
 				8C54C7DE20B45A41007744DD /* disasm-x86.cpp in Sources */,
-				8C54C7DD20B45A2D007744DD /* disasm-x86-builtin.c in Sources */,
 				B426E0F519D88567003EEB83 /* disasm-glue.cpp in Sources */,
 				17798F480A6530AC009733EB /* aranym_glue.cpp in Sources */,
 				17798F490A6530B5009733EB /* memory.cpp in Sources */,
@@ -2673,7 +2664,6 @@
 				B4C7EE961768552800B63B96 /* MachUser.c in Sources */,
 				B426E0F319D88567003EEB83 /* disasm-builtin.cpp in Sources */,
 				8C54C7E120B45A8B007744DD /* disasm-x86.cpp in Sources */,
-				8C54C7E220B45A8B007744DD /* disasm-x86-builtin.c in Sources */,
 				B426E0F719D88567003EEB83 /* disasm-glue.cpp in Sources */,
 				B4A1F1440D2AB709004220C2 /* debug.cpp in Sources */,
 				B439AC710C5B2FD00046EFC9 /* aranym_glue.cpp in Sources */,

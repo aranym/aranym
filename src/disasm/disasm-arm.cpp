@@ -30,8 +30,6 @@
 
 #ifdef HAVE_DISASM_ARM /* rest of file */
 
-#ifdef DISASM_USE_OPCODES
-
 #include <dis-asm.h>
 
 /*
@@ -46,13 +44,6 @@ extern int print_insn_aarch64          (bfd_vma, disassemble_info *);
 #ifdef __cplusplus
 }
 #endif
-
-#else
-
-#include "disasm/disasm-arm.h"
-#include "disasm/disasm-builtin.h"
-
-#endif /* DISASM_USE_OPCODES */
 
 struct opcodes_info {
 	char linebuf[128];
@@ -96,8 +87,7 @@ const uint8 *arm_disasm(const uint8 *ainstr, char *buf, int allbytes)
 	info.linepos = 0;
 	info.bufsize = sizeof(info.linebuf);
 	info.opcodes_info = &ainfo;
-#ifdef DISASM_USE_OPCODES
-	INIT_DISASSEMBLE_INFO(info.opcodes_info, &info, opcodes_printf);
+	INIT_DISASSEMBLE_INFO(*info.opcodes_info, &info, opcodes_printf);
 	ainfo.buffer = (bfd_byte *)ainstr;
 	ainfo.buffer_length = 16;
 	ainfo.buffer_vma = (uintptr)ainstr;
@@ -111,16 +101,6 @@ const uint8 *arm_disasm(const uint8 *ainstr, char *buf, int allbytes)
 	ainfo.mach = bfd_mach_aarch64;
 	disassemble_init_for_target(&ainfo);
 	len = print_insn_aarch64(ainfo.buffer_vma, &ainfo);
-#endif
-#endif
-
-#ifdef DISASM_USE_BUILTIN
-	arm_disassemble_init(&info.opcodes_info, &info, opcodes_printf);
-#ifdef CPU_arm
-	len = arm_print_insn((bfd_vma)ainstr, info.opcodes_info);
-#else
-	len = aarch64_print_insn((bfd_vma)ainstr, info.opcodes_info);
-#endif
 #endif
 
 	info.linebuf[info.linepos] = '\0';
