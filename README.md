@@ -6,7 +6,7 @@ Latest release: [latest release](https://github.com/aranym/aranym/releases/lates
 <a alt="Get it from the Snap Store" href="https://snapcraft.io/aranym"><img alt="Get it from the Snap Store" src="https://snapcraft.io/static/images/badges/en/snap-store-black.svg" width="100"></a>
 
       ARAnyM (Atari Running on Any Machine)
-      version 1.1.0 released on 2019/04/14
+      version 2.0.0 released on 2026/12/12
 
 
 # What is this?

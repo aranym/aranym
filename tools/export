@@ -1,8 +1,8 @@
 #!/bin/sh
 # This scripts helps with building the source .tar.gz file
 
-VER_MAJOR=1
-VER_MINOR=1
+VER_MAJOR=2
+VER_MINOR=0
 VER_MICRO=0
 
 #
@@ -16,7 +16,7 @@ FNAME="aranym_"$VERSION".orig.tar.gz"
 echo "download from upstream git repository? (y/N)"
 read key
 if [ "x$key" = "xy" ]; then
-	git clone git://github.com/aranym/aranym.git
+	git clone https://github.com/aranym/aranym.git
 	cd aranym
 	git checkout $TAG
 	cd ..

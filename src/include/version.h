@@ -19,10 +19,10 @@
 #ifndef VERSION_H
 #define VERSION_H
 
-#define VER_MAJOR	1
-#define VER_MINOR	2
+#define VER_MAJOR	2
+#define VER_MINOR	0
 #define VER_MICRO	0
-#define RELEASE_DATE "2019/04/14"
+#define RELEASE_DATE "2026/12/12"
 
 
 #define NAME_STRING "ARAnyM"

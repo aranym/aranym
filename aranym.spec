@@ -1,6 +1,6 @@
 # generic defines used by all distributions.
 #
-%define ver                     1.2.0
+%define ver                     2.0.0
 %define aver                    1-19-c2e
 
 #
@@ -583,6 +583,9 @@ install -m 644 contrib/%{name}-mmu.desktop %{buildroot}%{_datadir}/applications/
 
 
 %changelog
+* Sat Dec 12 2026 Petr Stehlik <pstehlik@sophics.cz> 2.0.0
+New ARAnyM release.
+
 * Tue Feb 06 2018 Thorsten Otto <admin@tho-otto.de>
 URL changed to aranym.github.io. Also updated in NEWS/README files.
 
