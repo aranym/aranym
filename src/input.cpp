@@ -1599,6 +1599,8 @@ static void process_active_event(const SDL_Event &event)
 
 	if (input_focus) {
 		D(bug("%d: ARAnyM window is %s input focus", ticks, gained ? "gaining" : "losing"));
+		// SDL has just grabbed or released the mouse
+		video->UpdateGrabCaption();
 		if (!gained)
 		{
 			getIKBD()->ReleaseShiftKeys();

@@ -908,7 +908,16 @@ SDL_bool HostScreen::grabMouse(SDL_bool grab)
 	}
 #endif
 
-	// show hint in the window caption
+	UpdateGrabCaption();
+
+	return current;
+}
+
+// Show in the window caption whether the mouse is grabbed and how to release
+// it. SDL grabs the mouse only while the window has the input focus, so this
+// is called on focus changes too.
+void HostScreen::UpdateGrabCaption()
+{
 	if (SDL_GetWindowGrab(window))
 	{
 		char ungrab_key[HOTKEYS_STRING_SIZE];
@@ -930,8 +939,6 @@ SDL_bool HostScreen::grabMouse(SDL_bool grab)
 	else {
 		SetCaption("ARAnyM: no input grab");
 	}
-
-	return current;
 }
 
 

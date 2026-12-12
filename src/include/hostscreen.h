@@ -183,6 +183,7 @@ class HostScreen: public DirtyRects
 	SDL_bool GrabbedMouse() { return grabbedMouse; }
 	SDL_bool hideMouse(SDL_bool hide);
 	SDL_bool grabMouse(SDL_bool grab);
+	void UpdateGrabCaption();
 	void grabTheMouse();
 	void releaseTheMouse();
 	void RememberAtariMouseCursorPosition();
