@@ -2126,9 +2126,6 @@ static bool decode_ini_file(const char *rcfile)
 	if (stat(rcfile, &buf) == -1) {
 		infoprint("Config file '%s' not found. It's been created with default values. Edit it to suit your needs.", rcfile);
 		saveConfigFile = true;
-#ifdef SDL_GUI
-		startupGUI = true;
-#endif
 		return false;
 	}
 
