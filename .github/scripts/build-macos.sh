@@ -1,9 +1,12 @@
 #!/bin/bash
 #
-# Build ARAnyM.app and ARAnyM-MMU.app with the autotools build and the
-# official SDL2 frameworks, and package them as a .dmg in $OUT.
+# Build ARAnyM.app, ARAnyM-MMU.app and, on Apple Silicon, ARAnyM-JIT.app
+# with the autotools build and the official SDL2 frameworks, and package
+# them as a .dmg in $OUT.
 #
-# No JIT yet: it would only work on x86_64 (not on Apple Silicon).
+# The JIT is built only on Apple Silicon, with the AArch64 JIT compiler,
+# and shipped only if its tests pass. (The x86_64 JIT is not built for
+# macOS.)
 
 set -e
 
@@ -54,6 +57,11 @@ build()
 mac_opts="--with-classicconfig --enable-ctrlkey=ctrl"
 build build-mmu $mac_opts --enable-fullmmu --enable-lilo
 build build-std $mac_opts
+case `uname -m` in
+	arm64) build_jit=true
+		build build-jit $mac_opts --enable-jit-compiler --enable-jit-fpu --enable-arm64-jit ;;
+	*) build_jit=false ;;
+esac
 
 echo "::group::package"
 rm -rf dmg
@@ -92,6 +100,23 @@ bundle()
 }
 bundle build-std ARAnyM
 bundle build-mmu ARAnyM-MMU
+if $build_jit; then
+	bundle build-jit ARAnyM-JIT
+	echo "::group::AArch64 JIT tests"
+	# the tests run the app as shipped, plus the EmuTOS image ARAnyM itself
+	# downloads when no OS is found, which they expect in its Resources
+	rm -rf jit-test
+	mkdir jit-test
+	cp -R dmg/ARAnyM-JIT.app jit-test/
+	curl -sSfL -o jit-test/ARAnyM-JIT.app/Contents/Resources/emutos-aranym.img \
+		https://aranym.github.io/download/emutos-aranym.img
+	codesign --force --deep --sign - jit-test/ARAnyM-JIT.app
+	python3 tests/arm64-guest/run.py --fpu-jit --app jit-test/ARAnyM-JIT.app \
+		--output arm64-jit-results/guest
+	python3 tests/arm-fpu/run.py --app jit-test/ARAnyM-JIT.app \
+		--output arm64-jit-results/fpu
+	echo "::endgroup::"
+fi
 cp COPYING dmg/COPYING.txt
 cp README.md dmg/README.txt
 cp doc/config dmg/config.txt

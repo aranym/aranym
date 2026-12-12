@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# Build the Linux binaries (aranym, aranym-mmu and, where supported,
-# aranym-jit), and package them as a tarball and as AppImages in $OUT.
+# Build the Linux binaries (aranym, aranym-mmu and aranym-jit), and
+# package them as a tarball and as AppImages in $OUT.
 #
 # Environment:
 #   UPDATE_REPO     owner/repo for the AppImage update information (optional)
@@ -17,9 +17,13 @@ BUILDROOT="$PWD/buildroot"
 JOBS=`nproc`
 
 case `uname -m` in
-	x86_64) CPU_TYPE=x86_64; build_jit=true; test_arm64_jit=false ;;
-	# the AArch64 JIT is experimental: built and tested, but not shipped
-	aarch64) CPU_TYPE=aarch64; build_jit=false; test_arm64_jit=true ;;
+	x86_64) CPU_TYPE=x86_64
+		jit_opts="--enable-jit-compiler --enable-jit-fpu"
+		test_arm64_jit=false ;;
+	# the AArch64 JIT is new: shipped only if its tests pass
+	aarch64) CPU_TYPE=aarch64
+		jit_opts="--enable-jit-compiler --enable-jit-fpu --enable-arm64-jit"
+		test_arm64_jit=true ;;
 	*) echo "unsupported architecture `uname -m`" >&2; exit 1 ;;
 esac
 
@@ -38,21 +42,17 @@ build()
 	echo "::endgroup::"
 }
 
-if $build_jit; then
-	build build-jit --enable-jit-compiler --enable-jit-fpu
-fi
+build build-jit $jit_opts
 build build-mmu --enable-lilo --enable-fullmmu
 build build-std
 
 if $test_arm64_jit; then
-	build build-arm64-jit --enable-jit-compiler --enable-jit-fpu --enable-arm64-jit
-
 	echo "::group::AArch64 JIT tests"
 	# the EmuTOS image ARAnyM itself downloads when no OS is found
 	curl -sSfL -o emutos-aranym.img https://aranym.github.io/download/emutos-aranym.img
-	python3 tests/arm64-guest/run.py --fpu-jit --emulator build-arm64-jit/src/aranym \
+	python3 tests/arm64-guest/run.py --fpu-jit --emulator build-jit/src/aranym \
 		--firmware emutos-aranym.img --output arm64-jit-results/guest
-	python3 tests/arm-fpu/run.py --emulator build-arm64-jit/src/aranym \
+	python3 tests/arm-fpu/run.py --emulator build-jit/src/aranym \
 		--firmware emutos-aranym.img --output arm64-jit-results/fpu
 	echo "::endgroup::"
 fi
@@ -60,9 +60,7 @@ fi
 rm -rf "$BUILDROOT"
 make -C build-std DESTDIR="$BUILDROOT" install-strip
 install -s -m 755 build-mmu/src/aranym "$BUILDROOT$bindir/aranym-mmu"
-if $build_jit; then
-	install -s -m 755 build-jit/src/aranym "$BUILDROOT$bindir/aranym-jit"
-fi
+install -s -m 755 build-jit/src/aranym "$BUILDROOT$bindir/aranym-jit"
 # aratapif sets up the TAP network interface and needs to be suid root
 chmod 4755 "$BUILDROOT$bindir/aratapif"
 
