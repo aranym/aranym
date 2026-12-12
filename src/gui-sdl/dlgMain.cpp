@@ -86,21 +86,10 @@ static const char *MEMORY_TEXT =
 "You have to restart ARAnyM.";
 
 
-static void setState(int index, int bits, bool set)
-{
-	if (set)
-		maindlg[index].state |= bits;
-	else
-		maindlg[index].state &= ~bits;
-}
-
 DlgMain::DlgMain(SGOBJ *dlg)
 	: Dialog(dlg), state(STATE_MAIN), dlgFileSelect(NULL)
 {
 	memset(path, 0, sizeof(path));
-	// if no bootOs available then disable the Reboot button
-	setState(WARMREBOOT, SG_DISABLED, bootOs == NULL);
-	setState(COLDREBOOT, SG_DISABLED, bootOs == NULL);
 }
 
 DlgMain::~DlgMain()
@@ -191,12 +180,13 @@ int DlgMain::processDialog(void)
 			SaveSettings();
 			break;
 		case WARMREBOOT:
-			if (bootOs != NULL)
-				retval = Dialog::GUI_WARMREBOOT;
-			break;
 		case COLDREBOOT:
-			if (bootOs != NULL)
-				retval = Dialog::GUI_COLDREBOOT;
+			// No OS booted yet (none was found at startup): closing the
+			// GUI makes InitAll() try to boot the one selected now.
+			if (bootOs == NULL)
+				retval = Dialog::GUI_CLOSE;
+			else
+				retval = return_obj == WARMREBOOT ? Dialog::GUI_WARMREBOOT : Dialog::GUI_COLDREBOOT;
 			break;
 		case SHUTDOWN:
 			retval = Dialog::GUI_SHUTDOWN;
