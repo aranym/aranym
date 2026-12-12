@@ -48,8 +48,12 @@ build()
 	echo "::endgroup::"
 }
 
-build build-mmu --enable-fullmmu --enable-lilo
-build build-std
+# the options the Xcode project always used for the macOS releases: the
+# classic file names in the config folder (config, nvram, keymap rather
+# than org.aranym.amcfg etc.), and only Ctrl (not also Cmd) as Atari Control
+mac_opts="--with-classicconfig --enable-ctrlkey=ctrl"
+build build-mmu $mac_opts --enable-fullmmu --enable-lilo
+build build-std $mac_opts
 
 echo "::group::package"
 rm -rf dmg
