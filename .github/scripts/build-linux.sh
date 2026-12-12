@@ -17,8 +17,9 @@ BUILDROOT="$PWD/buildroot"
 JOBS=`nproc`
 
 case `uname -m` in
-	x86_64) CPU_TYPE=x86_64; build_jit=true ;;
-	aarch64) CPU_TYPE=aarch64; build_jit=false ;;	# no JIT for arm64
+	x86_64) CPU_TYPE=x86_64; build_jit=true; test_arm64_jit=false ;;
+	# the AArch64 JIT is experimental: built and tested, but not shipped
+	aarch64) CPU_TYPE=aarch64; build_jit=false; test_arm64_jit=true ;;
 	*) echo "unsupported architecture `uname -m`" >&2; exit 1 ;;
 esac
 
@@ -42,6 +43,21 @@ if $build_jit; then
 fi
 build build-mmu --enable-lilo --enable-fullmmu
 build build-std
+
+if $test_arm64_jit; then
+	build build-arm64-jit --enable-jit-compiler --enable-jit-fpu --enable-arm64-jit
+
+	echo "::group::AArch64 JIT tests"
+	emutos=emutos-aranym-1.4
+	curl -sSfL -o "$emutos.zip" "https://downloads.sourceforge.net/project/emutos/emutos/1.4/$emutos.zip"
+	echo "a7b78a8ce8dfe8b6940b8a9556808b24aae5674ff481b9b6e6388bd9bb8ec6b2  $emutos.zip" | sha256sum -c -
+	unzip -q -o "$emutos.zip" "$emutos/emutos-aranym.img"
+	python3 tests/arm64-guest/run.py --fpu-jit --emulator build-arm64-jit/src/aranym \
+		--firmware "$emutos/emutos-aranym.img" --output arm64-jit-results/guest
+	python3 tests/arm-fpu/run.py --emulator build-arm64-jit/src/aranym \
+		--firmware "$emutos/emutos-aranym.img" --output arm64-jit-results/fpu
+	echo "::endgroup::"
+fi
 
 rm -rf "$BUILDROOT"
 make -C build-std DESTDIR="$BUILDROOT" install-strip
