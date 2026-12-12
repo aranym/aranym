@@ -1127,6 +1127,15 @@ static const fpu_register power10[]		= {
 #endif
 };
 
+/* As in the interpreter, every FPU arithmetic instruction and FMOVE starts
+   with an empty exception status byte; the compiled instructions never
+   raise one, so it stays empty. Emitted only once an instruction has
+   compiled, after the last FAIL. */
+static inline void clear_fpu_exception_status(void)
+{
+	mov_l_mi((uintptr) & FPU fpsr.exception_status, 0);
+}
+
 void comp_fpp_opp(uae_u32 opcode, uae_u16 extra)
 {
 	int reg;
@@ -1150,6 +1159,7 @@ void comp_fpp_opp(uae_u32 opcode, uae_u16 extra)
 			FAIL(1);
 			return;
 		}
+		clear_fpu_exception_status();
 		return;
 
 	case 6:							/* FMOVEM <ea>,<reglist> */
@@ -1530,6 +1540,7 @@ void comp_fpp_opp(uae_u32 opcode, uae_u16 extra)
 				FAIL(1);
 				return;
 			}
+			clear_fpu_exception_status();
 			return;
 		}
 
@@ -2115,6 +2126,7 @@ void comp_fpp_opp(uae_u32 opcode, uae_u16 extra)
 			return;
 			break;
 		}
+		clear_fpu_exception_status();
 		return;
 	}
 	FAIL(1);
