@@ -38,7 +38,7 @@ jobs:
     name: Linux ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -50,7 +50,7 @@ jobs:
             file desktop-file-utils zsync xz-utils
       - name: Build
         run: bash .github/scripts/build-linux.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.arch }}
           path: out/
@@ -68,7 +68,7 @@ jobs:
       - name: Keep LF line endings
         shell: pwsh
         run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install NSIS
         shell: pwsh
         run: |
@@ -83,7 +83,7 @@ jobs:
             curl zip
       - name: Build
         run: bash .github/scripts/build-windows.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-x86_64
           path: out/
@@ -104,12 +104,12 @@ jobs:
     # not yet proven on current macOS; don't let it block the other builds
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install dependencies
         run: brew install autoconf automake dylibbundler mpfr jpeg-turbo
       - name: Build
         run: bash .github/scripts/build-macos.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-${{ matrix.arch }}
           path: out/
@@ -126,8 +126,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: out/
           merge-multiple: true
