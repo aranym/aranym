@@ -56,13 +56,38 @@ ARCHIVE="aranym-`atag linux-$CPU_TYPE`.tar.xz"
 tar -C "$BUILDROOT" --owner=0 --group=0 --numeric-owner -cJf "$OUT/$ARCHIVE" .
 echo "created $OUT/$ARCHIVE"
 
-# source tarballs, once per release
-if $IS_RELEASE && test "$CPU_TYPE" = x86_64; then
+# source tarball, built on every x86_64 run and compiled in a clean
+# directory, so that a file missing from Makefile.am shows up here and
+# not in the distributions; published only for a release
+if test "$CPU_TYPE" = x86_64; then
 	echo "::group::source tarballs"
-	# (all formats in one make run: separate dist-* targets each remove the
-	# staging directory the next one needs)
-	make -C build-std dist DIST_TARGETS="dist-gzip dist-bzip2 dist-xz"
-	mv build-std/aranym-$VERSION.tar.* "$OUT/"
+	if $IS_RELEASE; then
+		# (all formats in one make run: separate dist-* targets each remove
+		# the staging directory the next one needs)
+		make -C build-std dist DIST_TARGETS="dist-gzip dist-bzip2 dist-xz"
+		disttar=build-std/aranym-$VERSION.tar.gz
+	else
+		# check-news refuses a version that NEWS doesn't mention yet, as is
+		# normal between releases: name the test tarball after the last
+		# version in NEWS instead
+		newsversion=`sed -n 's/^.* - version \([0-9.]*\) released$/\1/p' NEWS | head -n 1`
+		make -C build-std dist VERSION="$newsversion"
+		disttar=build-std/aranym-$newsversion.tar.gz
+	fi
+	# with the optional parts on that the distributions use (JIT, MMU, the
+	# Linux and NetBSD loaders), since their files are compiled only then
+	for opts in "--enable-jit-compiler --enable-jit-fpu" "--enable-fullmmu --enable-lilo --enable-netbsd"; do
+		rm -rf disttest
+		mkdir disttest
+		tar -C disttest -xzf "$disttar"
+		( cd disttest/aranym-* && ./configure $common_opts $opts && make -j$JOBS )
+	done
+	rm -rf disttest
+	if $IS_RELEASE; then
+		mv build-std/aranym-$VERSION.tar.* "$OUT/"
+	else
+		rm -f "$disttar"
+	fi
 	echo "::endgroup::"
 fi
 
