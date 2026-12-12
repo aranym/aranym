@@ -83,6 +83,7 @@ aranym_SOURCES = \
 	bootos_tos.cpp \
 	bootos_emutos.cpp \
 	bootos_linux.cpp \
+	bootos_elf.h \
 	bootos_netbsd.cpp \
 	cdrom.cpp \
 	cfgopts.cpp \
