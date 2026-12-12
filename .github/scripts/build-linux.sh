@@ -48,14 +48,12 @@ if $test_arm64_jit; then
 	build build-arm64-jit --enable-jit-compiler --enable-jit-fpu --enable-arm64-jit
 
 	echo "::group::AArch64 JIT tests"
-	emutos=emutos-aranym-1.4
-	curl -sSfL -o "$emutos.zip" "https://downloads.sourceforge.net/project/emutos/emutos/1.4/$emutos.zip"
-	echo "a7b78a8ce8dfe8b6940b8a9556808b24aae5674ff481b9b6e6388bd9bb8ec6b2  $emutos.zip" | sha256sum -c -
-	unzip -q -o "$emutos.zip" "$emutos/emutos-aranym.img"
+	# the EmuTOS image ARAnyM itself downloads when no OS is found
+	curl -sSfL -o emutos-aranym.img https://aranym.github.io/download/emutos-aranym.img
 	python3 tests/arm64-guest/run.py --fpu-jit --emulator build-arm64-jit/src/aranym \
-		--firmware "$emutos/emutos-aranym.img" --output arm64-jit-results/guest
+		--firmware emutos-aranym.img --output arm64-jit-results/guest
 	python3 tests/arm-fpu/run.py --emulator build-arm64-jit/src/aranym \
-		--firmware "$emutos/emutos-aranym.img" --output arm64-jit-results/fpu
+		--firmware emutos-aranym.img --output arm64-jit-results/fpu
 	echo "::endgroup::"
 fi
 
