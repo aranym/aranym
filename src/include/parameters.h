@@ -37,6 +37,9 @@
 #ifndef ARANYMCONFIG
 # define ARANYMCONFIG	"config"
 #endif
+#define EMUTOS_FILENAME	"emutos-aranym.img"
+// downloaded into the config folder if no operating system is found
+#define EMUTOS_URL	"https://aranym.github.io/download/" EMUTOS_FILENAME
 #ifndef ARANYMNVRAM
 # define ARANYMNVRAM	"nvram"
 #endif

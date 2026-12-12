@@ -11,6 +11,8 @@ Floppy = /dev/fd0
 TOS = ROM
 
 # location of EmuTOS (can be full path, relative to config file or relative to HOME directory)
+# If no operating system is found, emutos-aranym.img is downloaded into the
+# ARAnyM configuration folder (~/.aranym, or the program folder if portable)
 EmuTOS = emutos-aranym.img
 
 # location of FreeMiNT kernel (full path)

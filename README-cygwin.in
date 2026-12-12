@@ -14,6 +14,8 @@ code to x86-64 on-the-fly thus runs Atari applications lightning fast).
 
 If you don't have a working and up-to-date Atari/ARAnyM setup yet then
 go download the AFROS (8.12 or newer) now. It will boot to a nice GEM desktop.
+If ARAnyM finds no operating system (TOS or EmuTOS) at startup, it downloads
+EmuTOS into its configuration folder (see below) and boots it.
 
 ARAnyM for MS Windows stores its configuration ("config") and NVRAM ("nvram")
 in the ".aranym" subfolder of your user profile folder (%USERPROFILE%\.aranym),

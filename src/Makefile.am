@@ -64,6 +64,7 @@ EXTRA_DIST =
 aranym_SOURCES = \
 	Unix/sysdeps.h \
 	main.cpp \
+	download.cpp \
 	Unix/main_unix.cpp \
 	Unix/vm_alloc.cpp Unix/vm_alloc.h \
 	Unix/host_clock_unix.cpp \

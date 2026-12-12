@@ -36,6 +36,9 @@ class HostFilesys {
 
                 /* Create a folder */
                 static int makeDir(char *filename, int perm = 0755);
+
+		/* Download url into filename, return true on success */
+		static bool download(const char *url, const char *filename);
 };
 
 #endif /* HOSTFILESYS_H */

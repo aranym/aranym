@@ -104,7 +104,8 @@ privileges as default configuration installs to /usr/local/),
 or you may run the binary directly by typing ./aranym.
 
 Next step is to obtain the operating system (TOS 4.04 or EmuTOS) and install
-a harddrive. More on this in the README file. Easiest is to download
+a harddrive. If ARAnyM finds no operating system at startup, it downloads
+EmuTOS from https://aranym.github.io/ into its configuration folder. More on this in the README file. Easiest is to download
 one of the 'afros' disk images (Aranym FRee OS) that contain everything
 preinstalled.
 

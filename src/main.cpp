@@ -286,6 +286,64 @@ Uint32 my_callback_function(Uint32 /*interval*/, void * /*param*/)
 	return 10;					// come back in 10 milliseconds
 }
 
+static bool InitEmutos(void)
+{
+	try {
+		bootOs = new EmutosBootOs();
+		return true;
+	} catch (AranymException &e) {
+		/* Could not init EmuTOS */
+		panicbug("%s", e.getErrorMessage());
+		return false;
+	}
+}
+
+static bool IsEmutosImage(const char *path)
+{
+	char header[0x30];
+	FILE *f = fopen(path, "rb");
+	bool ok = f && fread(header, sizeof(header), 1, f) == 1 && memcmp(header + 0x2c, "ETOS", 4) == 0;
+	if (f)
+		fclose(f);
+	return ok;
+}
+
+/*
+ * Point the EmuTOS path to the image in the config folder, downloading it
+ * first if needed. If the config folder is read-only, download into the
+ * temporary folder (each time ARAnyM starts).
+ */
+static bool DownloadEmutos(void)
+{
+	char path[1024];
+	getConfFilename(EMUTOS_FILENAME, path, sizeof(path));
+	if (IsEmutosImage(path)) {
+		safe_strncpy(bx_options.tos.emutos_path, path, sizeof(bx_options.tos.emutos_path));
+		return true;
+	}
+
+	const char *tmp = getenv("TMPDIR");
+	if (tmp == NULL) tmp = getenv("TEMP");
+	if (tmp == NULL) tmp = "/tmp";
+	char tmppath[1024];
+	snprintf(tmppath, sizeof(tmppath), "%s/%s", tmp, EMUTOS_FILENAME);
+	const char *paths[] = { path, tmppath };
+
+	infoprint("Downloading EmuTOS from %s", EMUTOS_URL);
+	for (unsigned i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
+		char part[1024 + 8];
+		snprintf(part, sizeof(part), "%s.part", paths[i]);
+		if (HostFilesys::download(EMUTOS_URL, part) && IsEmutosImage(part) && rename(part, paths[i]) == 0) {
+			infoprint("EmuTOS saved to '%s'", paths[i]);
+			safe_strncpy(bx_options.tos.emutos_path, paths[i], sizeof(bx_options.tos.emutos_path));
+			return true;
+		}
+		unlink(part);
+	}
+	panicbug("Could not download EmuTOS");
+	return false;
+}
+
 /*
  * Initialize the Operating System - Linux, TOS 4.04 or EmuTOS
  */
@@ -329,14 +387,9 @@ bool InitOS(void)
 		}
 	}
 
-	/* Try EmuTOS */
-	try {
-		bootOs = new EmutosBootOs();
+	/* Try EmuTOS, the one in the config folder, or download it */
+	if (InitEmutos() || (DownloadEmutos() && InitEmutos()))
 		return true;
-	} catch (AranymException &e) {
-		/* Could not init EmuTOS */
-		panicbug("%s", e.getErrorMessage());
-	}
 
 	guialert("No operating system found. ARAnyM can not boot!\n"
 			 "Visit https://emutos.sourceforge.io/ and get your copy of EmuTOS now.");
