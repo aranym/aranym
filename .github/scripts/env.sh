@@ -2,7 +2,7 @@
 # Common settings for the CI build scripts. Use as: . .github/scripts/env.sh
 #
 # Sets:
-#   VERSION     from src/include/version.h, e.g. 2.0.0
+#   VERSION     from src/include/version.h, e.g. 2.1.0
 #   SHORT_ID    short commit id
 #   IS_RELEASE  true when building a release tag (ARANYM_x_y_z)
 #   VERSION_SUFFIX empty for releases, else "-dev" (appended to VERSION

@@ -2,7 +2,7 @@
 # This scripts helps with building the source .tar.gz file
 
 VER_MAJOR=2
-VER_MINOR=0
+VER_MINOR=1
 VER_MICRO=0
 
 #
@@ -56,6 +56,6 @@ fi
 cd aranym
 ./autogen.sh
 make distclean
-rm -rf .git
+rm -rf .git .github .gitignore
 cd .. && mv aranym $FOLDER && GZIP=--best tar chzf $FNAME --exclude=autogen.sh --exclude=.cvsignore $FOLDER
 

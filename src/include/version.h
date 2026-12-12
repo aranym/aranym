@@ -20,8 +20,8 @@
 #define VERSION_H
 
 #define VER_MAJOR	2
-#define VER_MINOR	0
-#define VER_MICRO	1
+#define VER_MINOR	1
+#define VER_MICRO	0
 #define RELEASE_DATE "2026/12/12"
 
 
