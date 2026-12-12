@@ -207,6 +207,7 @@ DECLARE_MIDFUNC(fmov_rm(FW r, MEMPTRR m));
 DECLARE_MIDFUNC(fmov_mr(MEMPTRW m, FR r));
 DECLARE_MIDFUNC(fmovi_rm(FW r, MEMPTRR m));
 DECLARE_MIDFUNC(fmovi_mr(MEMPTRW m, FR r));
+DECLARE_MIDFUNC(fmovi_inex_mr(MEMPTRW m, FR r));
 DECLARE_MIDFUNC(fmovi_mrb(MEMPTRW m, FR r, double *bounds));
 DECLARE_MIDFUNC(fmovs_rm(FW r, MEMPTRR m));
 DECLARE_MIDFUNC(fmovs_mr(MEMPTRW m, FR r));

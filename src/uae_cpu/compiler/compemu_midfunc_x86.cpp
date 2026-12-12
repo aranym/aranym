@@ -2380,6 +2380,14 @@ MIDFUNC(2,fmovi_mr,(MEMPTRW m, FR r))
 	f_unlock(r);
 }
 
+MIDFUNC(2,fmovi_inex_mr,(MEMPTRW m, FR r))
+{
+	clobber_flags();
+	r=f_readreg(r);
+	raw_fmovi_inex_mr(m,r);
+	f_unlock(r);
+}
+
 MIDFUNC(3,fmovi_mrb,(MEMPTRW m, FR r, double *bounds))
 {
 	r=f_readreg(r);

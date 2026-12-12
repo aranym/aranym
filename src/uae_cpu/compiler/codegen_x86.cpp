@@ -2100,6 +2100,32 @@ LOWFUNC(NONE,WRITE,2,raw_fmovi_mr,(MEMPTRW m, FR r))
 	raw_fistl(m);
 }
 
+/* FMOVE to an integer: store r as an integer in m, as raw_fmovi_mr, and
+   set INEX2 and the accrued INEX in the FPSR when rounding (in the mode
+   the caller loaded) changes the value, as the interpreter does. An
+   infinity rounds to itself, and a NaN compares unordered, which also
+   sets ZF: neither counts as inexact, as in the interpreter. Uses the
+   flags and one more x87 stack position. */
+LOWFUNC(NONE,WRITE,2,raw_fmovi_inex_mr,(MEMPTRW m, FR r))
+{
+	uae_u8 *branch;
+
+	make_tos(r);
+	raw_fistl(m);
+	emit_byte(0xd9);
+	emit_byte(0xc0);		/* fld st(0) */
+	emit_byte(0xd9);
+	emit_byte(0xfc);		/* frndint */
+	emit_byte(0xdf);
+	emit_byte(0xe9);		/* fucomip st(0),st(1); pop */
+	branch = get_target();
+	emit_byte(0x74);
+	emit_byte(0);			/* je: exact */
+	ADDR32 ORLim(FPSR_EXCEPTION_INEX2, (uintptr) &fpu.fpsr.exception_status, X86_NOREG, X86_NOREG, 1);
+	ADDR32 ORLim(FPSR_ACCR_INEX, (uintptr) &fpu.fpsr.accrued_exception, X86_NOREG, X86_NOREG, 1);
+	branch[1] = get_target() - (branch + 2);
+}
+
 LOWFUNC(NONE,WRITE,3,raw_fmovi_mrb,(MEMPTRW m, FR r, double *bounds))
 {
 	/* Clamp value to the given range and convert to integer. */

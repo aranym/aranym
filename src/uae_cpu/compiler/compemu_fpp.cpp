@@ -385,7 +385,7 @@ STATIC_INLINE int put_fp_value(int val, uae_u32 opcode, uae_u16 extra)
 			mov_l_rm(S1, (uintptr) & FPU fpcr);
 			and_l_ri(S1, 0x000000f0);
 			fldcw_m_indexed(S1, (uintptr) x86_fpucw);
-			fmovi_mr((uintptr) temp_fp, val);
+			fmovi_inex_mr((uintptr) temp_fp, val);
 			mov_l_ri(S1, 0);
 			fldcw_m_indexed(S1, (uintptr) x86_fpucw);
 			delay;
@@ -396,7 +396,7 @@ STATIC_INLINE int put_fp_value(int val, uae_u32 opcode, uae_u16 extra)
 			mov_l_rm(S1, (uintptr) & FPU fpcr);
 			and_l_ri(S1, 0x000000f0);
 			fldcw_m_indexed(S1, (uintptr) x86_fpucw);
-			fmovi_mr((uintptr) temp_fp, val);
+			fmovi_inex_mr((uintptr) temp_fp, val);
 			mov_l_ri(S1, 0);
 			fldcw_m_indexed(S1, (uintptr) x86_fpucw);
 			delay;
@@ -407,7 +407,7 @@ STATIC_INLINE int put_fp_value(int val, uae_u32 opcode, uae_u16 extra)
 			mov_l_rm(S1, (uintptr) & FPU fpcr);
 			and_l_ri(S1, 0x000000f0);
 			fldcw_m_indexed(S1, (uintptr) x86_fpucw);
-			fmovi_mr((uintptr) temp_fp, val);
+			fmovi_inex_mr((uintptr) temp_fp, val);
 			mov_l_ri(S1, 0);
 			fldcw_m_indexed(S1, (uintptr) x86_fpucw);
 			delay;
@@ -527,7 +527,7 @@ STATIC_INLINE int put_fp_value(int val, uae_u32 opcode, uae_u16 extra)
 		mov_l_rm(S2, (uintptr) & FPU fpcr);
 		and_l_ri(S2, 0x000000f0);
 		fldcw_m_indexed(S2, (uintptr) x86_fpucw);
-		fmovi_mr((uintptr) temp_fp, val);
+		fmovi_inex_mr((uintptr) temp_fp, val);
 		mov_l_ri(S2, 0);
 		fldcw_m_indexed(S2, (uintptr) x86_fpucw);
 		delay;
@@ -559,7 +559,7 @@ STATIC_INLINE int put_fp_value(int val, uae_u32 opcode, uae_u16 extra)
 		mov_l_rm(S2, (uintptr) & FPU fpcr);
 		and_l_ri(S2, 0x000000f0);
 		fldcw_m_indexed(S2, (uintptr) x86_fpucw);
-		fmovi_mr((uintptr) temp_fp, val);
+		fmovi_inex_mr((uintptr) temp_fp, val);
 		mov_l_ri(S2, 0);
 		fldcw_m_indexed(S2, (uintptr) x86_fpucw);
 		delay;
@@ -580,7 +580,7 @@ STATIC_INLINE int put_fp_value(int val, uae_u32 opcode, uae_u16 extra)
 		mov_l_rm(S2, (uintptr) & FPU fpcr);
 		and_l_ri(S2, 0x000000f0);
 		fldcw_m_indexed(S2, (uintptr) x86_fpucw);
-		fmovi_mr((uintptr) temp_fp, val);
+		fmovi_inex_mr((uintptr) temp_fp, val);
 		mov_l_ri(S2, 0);
 		fldcw_m_indexed(S2, (uintptr) x86_fpucw);
 		delay;
@@ -1128,9 +1128,9 @@ static const fpu_register power10[]		= {
 };
 
 /* As in the interpreter, every FPU arithmetic instruction and FMOVE starts
-   with an empty exception status byte; the compiled instructions never
-   raise one, so it stays empty. Emitted only once an instruction has
-   compiled, after the last FAIL. */
+   with an empty exception status byte. Only FMOVE to an integer can set a
+   bit in it (INEX2), after this. Harmless if the instruction then FAILs:
+   the interpreter clears the byte as well. */
 static inline void clear_fpu_exception_status(void)
 {
 	mov_l_mi((uintptr) & FPU fpsr.exception_status, 0);
@@ -1154,12 +1154,12 @@ void comp_fpp_opp(uae_u32 opcode, uae_u16 extra)
 			return;
 		}
 
+		clear_fpu_exception_status();
 		if (put_fp_value((extra >> 7) & 7, opcode, extra) < 0)
 		{
 			FAIL(1);
 			return;
 		}
-		clear_fpu_exception_status();
 		return;
 
 	case 6:							/* FMOVEM <ea>,<reglist> */
