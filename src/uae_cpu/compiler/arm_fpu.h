@@ -215,11 +215,9 @@ static void arm_fpu_emit(uae_u8 *pc) {
         if(op!=0x38 && op!=0x3a){arm_fpu_address((uintptr)&fpu.registers[destination]);STR_dXi(0,REG_WORK1,0);}
         arm_fpu_address((uintptr)&fpu.result);STR_dXi(0,REG_WORK1,0);
     }
-    if(op==0x38 || op==0x3a) {
-        compemu_raw_mov_l_mi((uintptr)&fpu.fpsr.quotient,0);
-        compemu_raw_mov_l_mi((uintptr)&fpu.fpsr.exception_status,0);
-        compemu_raw_mov_l_mi((uintptr)&fpu.fpsr.accrued_exception,0);
-    }
+    /* as in the interpreter: every FPU instruction starts with an empty
+       exception status byte; the accrued byte and the quotient stay */
+    compemu_raw_mov_l_mi((uintptr)&fpu.fpsr.exception_status,0);
     if(arm_fpu_diagnostics()) {
         arm_fpu_address((uintptr)&arm_fpu_executed);LDR_wXi(REG_WORK2,REG_WORK1,0);
         ADD_wwi(REG_WORK2,REG_WORK2,1);STR_wXi(REG_WORK2,REG_WORK1,0);
@@ -250,11 +248,9 @@ static void arm_fpu_emit(uae_u8 *pc) {
     if(single){emit_long(0xeeb70bc0u);emit_long(0xeeb70ac0u);}
     if(op!=0x38 && op!=0x3a){arm_fpu_address((uintptr)&fpu.registers[destination]);emit_long(0xed820b00u);}
     arm_fpu_address((uintptr)&fpu.result);emit_long(0xed820b00u);
-    if(op==0x38 || op==0x3a) {
-        compemu_raw_mov_l_mi((uintptr)&fpu.fpsr.quotient,0);
-        compemu_raw_mov_l_mi((uintptr)&fpu.fpsr.exception_status,0);
-        compemu_raw_mov_l_mi((uintptr)&fpu.fpsr.accrued_exception,0);
-    }
+    /* as in the interpreter: every FPU instruction starts with an empty
+       exception status byte; the accrued byte and the quotient stay */
+    compemu_raw_mov_l_mi((uintptr)&fpu.fpsr.exception_status,0);
     if(arm_fpu_diagnostics()) {
         arm_fpu_address((uintptr)&arm_fpu_executed);LDR_rR(REG_WORK2,REG_WORK1);
         ADD_rri(REG_WORK2,REG_WORK2,1);STR_rR(REG_WORK2,REG_WORK1);

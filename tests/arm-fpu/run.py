@@ -105,7 +105,8 @@ def main():
            (0x40030000,0xa0000000,0),(0x40010000,0x80000000,0),(0x40000000,0xc0000000,0)]
    for i,want in enumerate(golden):assert tuple(normal[i*5:i*5+3])==want,(label,'independent arithmetic',i)
    for i in range(37):assert normal[i*5+4]==0x14,(label,'CCR',i)
-   assert normal[37*5]&0x00ffffff==0 and normal[37*5+1]&0x00ffffff==0,(label,'compare/test status not reset')
+   # FCMP/FTST clear the exception status byte; the accrued byte and the quotient stay (68881/68882 manual, MPFR core)
+   assert normal[37*5]&0x00ffffff==0x005a00f8 and normal[37*5+1]&0x00ffffff==0x005a00f8,(label,'compare/test status')
    assert normal[-1]==0x12345678,(label,'FPIAR changed')
    if previous is not None:assert values==previous,(label,'register/status outputs differ from interpreter')
    previous=values;record['exact_profiles']=266
