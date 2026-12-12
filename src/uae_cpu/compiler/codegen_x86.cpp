@@ -2496,9 +2496,10 @@ LOWFUNC(NONE,NONE,2,raw_fcmp_rr,(FR d, FR s))
 	emit_byte(0xe0+ds); /* cmp dest with source*/
 }
 
-/* FCMP: r = d - s, but equal infinities compare equal although their
-   difference is NaN. They give a zero with the sign of d instead, as in
-   the interpreter. The fixup needs fucomi (P6 and later, like cmov);
+/* FCMP: r = d - s, with two fixups as in the interpreter. Equal
+   infinities compare equal although their difference is NaN: they give
+   a zero with the sign of d. An infinite difference becomes 1 with its
+   sign, as FCMP never sets I. The fixups need fucomi (P6 and later, like cmov);
    without it FCMP stays the plain subtraction. The x87 stack is left as
    it was on both paths; the one extra entry fits, because N_FREGS keeps
    two positions free. */
@@ -2516,8 +2517,36 @@ LOWFUNC(NONE,NONE,3,raw_fcmp_result_rrr,(FW r, FR d, FR s))
 
 	emit_byte(0xdb);
 	emit_byte(0xe8);		/* fucomi st(0),st(0) */
+	emit_byte(0x7a);
+	emit_byte(22);			/* jp: the result is a NaN */
+
+	/* The result is a number. FCMP never sets I, so an infinite result
+	   (an infinite operand, or an overflow) becomes 1 with its sign. */
+	emit_byte(0xd9);
+	emit_byte(0xc0);		/* fld st(0) */
+	emit_byte(0xd8);
+	emit_byte(0xe0);		/* fsub st(0),st(0): NaN only for an infinity */
+	emit_byte(0xdf);
+	emit_byte(0xe8);		/* fucomip st(0),st(0); pop */
 	emit_byte(0x7b);
-	emit_byte(14);			/* jnp: the result is a number */
+	emit_byte(28);			/* jnp: finite, done */
+	emit_byte(0xd9);
+	emit_byte(0xee);		/* fldz */
+	emit_byte(0xdf);
+	emit_byte(0xe9);		/* fucomip st(0),st(1); pop: CF if 0 < r */
+	emit_byte(0xd9);
+	emit_byte(0xe8);		/* fld1 */
+	emit_byte(0x72);
+	emit_byte(2);			/* jb: positive */
+	emit_byte(0xd9);
+	emit_byte(0xe0);		/* fchs */
+	emit_byte(0xdd);
+	emit_byte(0xd9);		/* fstp st(1): replace r, pop */
+	emit_byte(0xeb);
+	emit_byte(14);			/* jmp: done */
+
+	/* The result is a NaN: equal infinities compare equal, although
+	   their difference is a NaN. They give a zero with the sign of d. */
 	emit_byte(0xd9);
 	emit_byte(0xc0+ds);		/* fld d */
 	emit_byte(0xdf);

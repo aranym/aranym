@@ -2375,22 +2375,19 @@ void FFPU fpuop_arithmetic(uae_u32 opcode, uae_u32 extra)
 			{
 				make_nan(src, false);
 				make_fpsr(src);
-			} else if (isinf(FPU registers[reg]))
+			} else if (isinf(FPU registers[reg]) && isinf(src) && isneg(FPU registers[reg]) == isneg(src))
 			{
 				/* equal infinities compare equal, with N set for -inf (as for -0 vs +0) */
-				if (isinf(src) && isneg(FPU registers[reg]) == isneg (src))
-				{
-					make_fpsr(isneg(FPU registers[reg]) ? -0.0 : 0.0);
-				} else
-				{
-					make_fpsr(FPU registers[reg]);
-				}
-			} else if (isinf(src))
-			{
-				make_fpsr(-src);
+				make_fpsr(isneg(FPU registers[reg]) ? -0.0 : 0.0);
 			} else
 			{
-				make_fpsr(FPU registers[reg] - src);
+				/* FCMP never sets I: an infinite difference (an infinite
+				   operand, or an overflow) counts only by its sign */
+				fpu_register diff = FPU registers[reg] - src;
+				if (isinf(diff))
+					make_fpsr(isneg(diff) ? -1.0 : 1.0);
+				else
+					make_fpsr(diff);
 			}
 			break;
 		case 0x3a:		/* FTST */
