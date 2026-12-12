@@ -44,7 +44,7 @@ Quit = LS+Pause
 Reboot = LC+Pause
 
 # free mouse and keyboard focus - mouse can leave the ARAnyM window
-Ungrab = LS+LC+LA+Escape
+Ungrab = LC+LA+g
 
 # call the internal debugger (if compiled in)
 Debug = LA+Pause

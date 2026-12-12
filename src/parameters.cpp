@@ -1445,7 +1445,7 @@ static void preset_hotkeys()
 	strcpy(hotkeys[1], "LS+Pause");
 	strcpy(hotkeys[2], "LC+Pause");
 	strcpy(hotkeys[3], "LS+LC+Pause");
-	strcpy(hotkeys[4], "LS+LC+LA+Escape");
+	strcpy(hotkeys[4], "LC+LA+g");
 	strcpy(hotkeys[5], "LA+Pause");
 	strcpy(hotkeys[6], "PrintScreen");
 	strcpy(hotkeys[7], "ScrollLock");
