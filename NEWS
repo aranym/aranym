@@ -37,7 +37,9 @@
    the configuration and NVRAM are kept in the program folder
  * native Apple Silicon (arm64) build for macOS (without the JIT compiler);
    the Xcode project (MacAranym) now targets macOS 10.15 or newer, uses
-   SDL2 only and supports notarized builds
+   SDL2 only and can produce signed and notarized builds. The macOS disk
+   images built by CI are not notarized: macOS asks once for permission
+   to open them (Open Anyway in System Settings > Privacy & Security)
  * ARAnyM now uses SDL2 (2.0.3 or newer) on all platforms, and all
    official builds use it. Building with the old SDL 1.2 is still possible
    (configure --disable-sdl2) but no longer tested
@@ -68,6 +70,9 @@
    separate zip
  * stripex tool supports the new MiNT+ELF program format
  * JIT compiler: FPU instructions can be blacklisted by name
+ * debugger: the 'u' command dumps the MMU translation tables (in the
+   MMU build), without recompiling with DEBUG
+ * snapshot builds can be told apart from releases by their version string
  * glyphs for Latin-5 (ISO 8859-9, CP1254) added to the GUI font
 
  Bug fixes:
@@ -86,6 +91,7 @@
    longer get stuck after Alt-Tab
  * FPU: FCMP with NaN, FREM rounding, conversion of long double to double
    and moving a floating-point register to an integer fixed
+ * JIT: handling of the X (extend) flag on 32-bit x86 hosts fixed
  * JIT: shift instructions and the rounding mode after fmove.w to memory
    fixed, and CINVA fixed
  * DMA sound: crashes and the clicking noise at startup with SDL2 fixed
@@ -96,6 +102,17 @@
  * macOS: garbage config folder path on a first run fixed, and key
    mapping with SDL2 fixed
  * config file given on the command line is used with an absolute path
+ * config file: '#' and ';' start a comment only at the beginning of a
+   line or after a space, so values such as the Linux kernel parameter
+   "video=atafb:R320;240;16" are no longer cut off
+ * the SETUP GUI is not opened when running headless
+ * Windows: an "invisible border" no longer offsets the mouse when it is
+   first grabbed
+ * macOS: hang on exit (in pthread_join) worked around; OpenGL is set up
+   by selecting SDL's OpenGL render driver
+ * floppy: no DMA interrupt on FDC force-interrupt commands (panicked
+   NetBSD)
+ * fVDI: a possible NULL pointer dereference in polygon filling fixed
  * many unchecked string copies into fixed-size buffers fixed
 
  Build:
