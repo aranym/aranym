@@ -882,9 +882,20 @@ PRIVATE inline fpu_register FFPU fp_doround(fpu_register const & src)
 	return result;
 }
 
+/* Note in the FPSR that rounding to an integer changed the value */
+PRIVATE inline void FFPU set_inexact(fpu_register const & src, fpu_register const & result)
+{
+	if (result != src && !isnan(src)) {
+		FPU fpsr.exception_status |= FPSR_EXCEPTION_INEX2;
+		FPU fpsr.accrued_exception |= FPSR_ACCR_INEX;
+	}
+}
+
 PRIVATE inline uae_s32 FFPU toint(fpu_register const & src)
 {
-	return (uae_s32)fp_doround(src);
+	fpu_register result = fp_doround(src);
+	set_inexact(src, result);
+	return (uae_s32)result;
 }
 
 PRIVATE inline int FFPU put_fp_value (uae_u32 opcode, uae_u16 extra, fpu_register const & value)
@@ -1386,6 +1397,7 @@ void FFPU fpuop_arithmetic(uae_u32 opcode, uae_u32 extra)
 	switch ((extra >> 13) & 0x7) {
 	case 3:
 		fpu_debug(("FMOVE -> <ea>\n"));
+		FPU fpsr.exception_status = 0;
 		if (put_fp_value (opcode, extra, FPU registers[(extra >> 7) & 7]) == 0) {
 			m68k_setpc (m68k_getpc () - 4);
 			op_illg (opcode);
@@ -1700,6 +1712,7 @@ void FFPU fpuop_arithmetic(uae_u32 opcode, uae_u32 extra)
 	case 0:
 	case 2:
 		reg = (extra >> 7) & 7;
+		FPU fpsr.exception_status = 0;
 		if ((extra & 0xfc00) == 0x5c00) {
 			fpu_debug(("FMOVECR memory->FPP\n"));
 			switch (extra & 0x7f) {
@@ -1949,6 +1962,7 @@ void FFPU fpuop_arithmetic(uae_u32 opcode, uae_u32 extra)
 				FPU registers[reg] = src;
 			else
 				FPU registers[reg] = fp_doround(src);
+			set_inexact(src, FPU registers[reg]);
 			make_fpsr(FPU registers[reg]);
 			break;
 		case 0x02:		/* FSINH */
@@ -1965,6 +1979,7 @@ void FFPU fpuop_arithmetic(uae_u32 opcode, uae_u32 extra)
 				FPU registers[reg] = src;
 			else
 				FPU registers[reg] = fp_round_to_zero(src);
+			set_inexact(src, FPU registers[reg]);
 			make_fpsr(FPU registers[reg]);
 			break;
 		case 0x04:		/* FSQRT */
@@ -2356,7 +2371,6 @@ void FFPU fpuop_arithmetic(uae_u32 opcode, uae_u32 extra)
 			break;
 		case 0x38:		/* FCMP */
 			fpu_debug(("FCMP %.04f\n",(double)src));
-			set_fpsr(0);
 			if (isnan(src) || isnan(FPU registers[reg]))
 			{
 				make_nan(src, false);
@@ -2381,7 +2395,6 @@ void FFPU fpuop_arithmetic(uae_u32 opcode, uae_u32 extra)
 			break;
 		case 0x3a:		/* FTST */
 			fpu_debug(("FTST %.04f\n",(double)src));
-			set_fpsr(0);
 			make_fpsr(src);
 			break;
 		default:
