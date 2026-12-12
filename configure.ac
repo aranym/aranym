@@ -236,8 +236,8 @@ AC_ARG_ENABLE(jit-fpu,
 [AS_HELP_STRING([--enable-jit-fpu],[enable JIT compiler for FPU instructions (default=no)])], [WANT_JIT_FPU=$enableval], [WANT_JIT_FPU=no])
 
 AC_ARG_ENABLE(arm64-jit,
- [AS_HELP_STRING([--enable-arm64-jit],[enable the experimental AArch64 JIT compiler (default=no)])],
- [WANT_ARM64_JIT=$enableval], [WANT_ARM64_JIT=no])
+ [AS_HELP_STRING([--enable-arm64-jit],[enable the AArch64 JIT compiler (default=yes on AArch64 with --enable-jit-compiler)])],
+ [WANT_ARM64_JIT=$enableval], [WANT_ARM64_JIT=auto])
 
 AC_ARG_ENABLE(jit-debug,       [AS_HELP_STRING([--enable-jit-debug],[activate native code disassemblers (default=no)])], [WANT_JIT_DEBUG=$enableval], [WANT_JIT_DEBUG=no])
 
@@ -384,6 +384,13 @@ AM_CONDITIONAL([CPU_TYPE_sparc], test "$CPU_TYPE" = "sparc")
 AM_CONDITIONAL([CPU_TYPE_arm], test "$CPU_TYPE" = "arm")
 AM_CONDITIONAL([CPU_TYPE_powerpc], test "$CPU_TYPE" = "powerpc")
 AM_CONDITIONAL([CPU_TYPE_unknown], test "$CPU_TYPE" = "unknown")
+if test "$WANT_ARM64_JIT" = auto; then
+  if $HAVE_AARCH64 && test "$WANT_JIT" = yes; then
+    WANT_ARM64_JIT=yes
+  else
+    WANT_ARM64_JIT=no
+  fi
+fi
 AM_CONDITIONAL([ARM64_JIT], test "$WANT_ARM64_JIT" = yes && $HAVE_AARCH64)
 if test "$WANT_ARM64_JIT" = yes; then
   if ! $HAVE_AARCH64 || test "$WANT_JIT" != yes; then
@@ -1400,7 +1407,7 @@ elif test "$GCC" = yes && $HAVE_SPARC; then
     ;;
   esac
 elif test "$GCC" = yes && $HAVE_AARCH64 && test "$WANT_ARM64_JIT" = yes; then
-  ASM_OPTIMIZATIONS="AArch64 JIT (experimental)"
+  ASM_OPTIMIZATIONS="AArch64 JIT"
   DEFINES="$DEFINES -DCPU_AARCH64 -DARANYM_ARM64"
   CAN_JIT=yes
   GENCOMP_ARCH=arm64

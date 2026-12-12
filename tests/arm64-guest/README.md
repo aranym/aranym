@@ -9,7 +9,7 @@ enabled the emulator must also report translated guest instructions
 interpreter fails. A program with a deliberately wrong expectation must fail.
 
 On Linux AArch64, after building with
-`--enable-jit-compiler --enable-arm64-jit --enable-jit-fpu`:
+`--enable-jit-compiler --enable-jit-fpu` (the AArch64 JIT is on by default there):
 
 ```
 python3 tests/arm64-guest/run.py --fpu-jit --emulator src/aranym --firmware PATH/emutos-aranym.img --output RESULTS

@@ -22,7 +22,7 @@ case `uname -m` in
 		test_arm64_jit=false ;;
 	# the AArch64 JIT is new: shipped only if its tests pass
 	aarch64) CPU_TYPE=aarch64
-		jit_opts="--enable-jit-compiler --enable-jit-fpu --enable-arm64-jit"
+		jit_opts="--enable-jit-compiler --enable-jit-fpu"	# AArch64 JIT by default
 		test_arm64_jit=true ;;
 	*) echo "unsupported architecture `uname -m`" >&2; exit 1 ;;
 esac

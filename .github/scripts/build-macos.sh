@@ -59,7 +59,7 @@ build build-mmu $mac_opts --enable-fullmmu --enable-lilo
 build build-std $mac_opts
 case `uname -m` in
 	arm64) build_jit=true
-		build build-jit $mac_opts --enable-jit-compiler --enable-jit-fpu --enable-arm64-jit ;;
+		build build-jit $mac_opts --enable-jit-compiler --enable-jit-fpu ;;	# AArch64 JIT by default
 	*) build_jit=false ;;
 esac
 
