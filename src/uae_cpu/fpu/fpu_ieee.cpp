@@ -2363,9 +2363,10 @@ void FFPU fpuop_arithmetic(uae_u32 opcode, uae_u32 extra)
 				make_fpsr(src);
 			} else if (isinf(FPU registers[reg]))
 			{
+				/* equal infinities compare equal, with N set for -inf (as for -0 vs +0) */
 				if (isinf(src) && isneg(FPU registers[reg]) == isneg (src))
 				{
-					make_fpsr(0);
+					make_fpsr(isneg(FPU registers[reg]) ? -0.0 : 0.0);
 				} else
 				{
 					make_fpsr(FPU registers[reg]);
