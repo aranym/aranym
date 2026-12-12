@@ -47,7 +47,7 @@ where TOS/GEM applications could continue to live forever.
    - Native CD-ROM access (under Linux, other OS: audio CD only), without
      scsi/ide/whatsoever emulation
    - USB and PCI NatFeat support for developing Atari drivers on ARAnyM
-   - runs on Linux, Windows, macOS and other systems with SDL
+   - runs on Linux, Windows, macOS and other systems with SDL2
 
 Any help with programming, documentation or porting is very welcome!
 
@@ -92,14 +92,6 @@ See https://github.com/aranym/aranym/wiki
                  Middle mouse does the same job.
 
 - Scroll Lock    - switch between windowed and fullscreen mode
-
-
-# Troubleshooting
-
-If your Microsoft IntelliMouse doesn't work correctly on Linux framebuffer
-console you may want to set the SDL_MOUSEDEV_IMPS2 environment variable to 1.
-
-Example for bash: export SDL_MOUSEDEV_IMPS2=1; aranym
 
 
 # More information

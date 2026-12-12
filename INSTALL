@@ -1,8 +1,10 @@
 1) Compilation requirements
 ---------------------------
 
-For compiling ARAnyM you will need libSDL, version at least 1.2.10.
-You can get it from http://www.libsdl.org/ or from your OS distribution vendor.
+For compiling ARAnyM you will need libSDL2, version 2.0.3 or newer.
+You can get it from https://www.libsdl.org/ or from your OS distribution vendor.
+The old libSDL 1.2.10 or newer still works (configure --disable-sdl2), but it
+is no longer recommended.
 
 If you want to compile source fetched from Git you also need
 automake, libtool and autoconf (http://www.gnu.org/ or your OS vendor).

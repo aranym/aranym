@@ -38,6 +38,9 @@
  * native Apple Silicon (arm64) build for macOS (without the JIT compiler);
    the Xcode project (MacAranym) now targets macOS 10.15 or newer, uses
    SDL2 only and supports notarized builds
+ * ARAnyM now uses SDL2 (2.0.3 or newer) on all platforms, and all
+   official builds use it. Building with the old SDL 1.2 is still possible
+   (configure --disable-sdl2) but no longer tested
  * EmuTOS 1 MB images are supported, as is the extended OS header of EmuTOS
  * nfosmesa is enabled by default, gained new functions and no longer needs
    Mesa's OSMesa library for building
