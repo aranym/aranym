@@ -1504,14 +1504,18 @@ if [[ "x$WANT_JIT" = "xyes" -a "x$CAN_JIT" = "xyes" ]]; then
   elif test "$OS_TYPE" != darwin && $HAVE_X86_64; then
      # Force text address; needed at least on ArchLinux
      # where it is otherwise set to a high memory address
-     # which is not in the range for the JIT addressing scheme
+     # which is not in the range for the JIT addressing scheme.
+     # Use the traditional 0x400000, not a higher address: Linux puts the
+     # heap up to 1 GB above the executable, and it must stay below the
+     # Atari memory, which fixed addressing maps over anything that is
+     # there (from FMEMORY - 16 MB = 0x50000000)
      AC_MSG_CHECKING([how to link at a low text address])
      SAVED_LDFLAGS="$LDFLAGS"
-     LDFLAGS="$SAVED_LDFLAGS -Wl,-Ttext-segment=0x10000000"
+     LDFLAGS="$SAVED_LDFLAGS -Wl,-Ttext-segment=0x400000"
      AC_LINK_IFELSE([AC_LANG_PROGRAM([], [])], [AC_MSG_RESULT([-Ttext-segment])], [
        # LLVM lld has no -Ttext-segment; it sets the address of a non-PIE
        # executable with --image-base
-       LDFLAGS="$SAVED_LDFLAGS -no-pie -Wl,--image-base=0x10000000"
+       LDFLAGS="$SAVED_LDFLAGS -no-pie -Wl,--image-base=0x400000"
        AC_LINK_IFELSE([AC_LANG_PROGRAM([], [])], [AC_MSG_RESULT([-no-pie --image-base])], [
          LDFLAGS="$SAVED_LDFLAGS"
          AC_MSG_RESULT([unknown])
