@@ -9,24 +9,6 @@ Latest release: [latest release](https://github.com/aranym/aranym/releases/lates
       version 1.1.0 released on 2019/04/14
 
 
-# License
-
-    ARAnyM is free software; you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; either version 2 of the License, or
-    (at your option) any later version.
-
-    ARAnyM is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with ARAnyM; if not, write to the Free Software
-    Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
-
-
-
 # What is this?
 
 ARAnyM is a multiplatform virtual machine (a software layer, or an emulator)
@@ -38,26 +20,36 @@ where TOS/GEM applications could continue to live forever.
 
 # Features:
 
-   - 68040 CPU (including MMU040)
+   - 68040 CPU, optionally with full MMU emulation (aranym-mmu), or with
+     a JIT compiler to native x86, x86-64 or ARM code (aranym-jit)
    - 68040 and 68881/2 FPU
    - 14 MB ST-RAM and up to 3824 MB (configurable) of FastRAM
-   - VIDEL, Blitter, MFP, SCC, ACIA, IKBD for highest possible compatibility
+   - VIDEL, Blitter, MFP, SCC, ACIA, IKBD and the DSP56001 for highest
+     possible compatibility
    - Sound (compatible with Atari Falcon DMA Sound)
    - Atari floppy DD/HD for connecting floppy image or real floppy drive
    - two IDE channels for connecting disk images, harddrives or CD-ROMs
-   - extended keyboard and mouse support (including mouse wheel)
+   - extended keyboard and mouse support (including mouse wheel), with
+     the mouse moving freely in and out of the window
+   - host joysticks and gamepads as Atari joysticks and Jaguar joypads
+   - MIDI, parallel and serial ports connected to host files, programs
+     or devices
    - direct access to host file system via BetaDOS and MiNT xfs drivers
    - networking using ethernet emulation with a driver for MiNT-Net
-   - TOS 4.04, EmuTOS, MagiC or Linux-m68k as the boot operating system
+   - TOS 4.04, EmuTOS, MagiC or Linux-m68k as the boot operating system;
+     EmuTOS is downloaded automatically if no operating system is found
    - runs with FreeMiNT, MagiC, and any other operating system that runs
      also on real Atari computer.
+   - NatFeat drivers for fast host-accelerated graphics in any resolution
+     (fVDI, optionally via OpenGL), sound (zmagxsnd), OpenGL for Atari
+     programs (nfosmesa), a clipboard shared with the host, JPEG decoding
+     and host SCSI devices
    - Native CD-ROM access (under Linux, other OS: audio CD only), without
      scsi/ide/whatsoever emulation
    - USB and PCI NatFeat support for developing Atari drivers on ARAnyM
+   - runs on Linux, Windows, macOS and other systems with SDL
 
-Important: ARAnyM is not finished. Consider this to be a beta version
-and a work-in-progress. Sorry for incomplete and confusing documentation.
-Any help with programming/documentation/porting is very welcome!
+Any help with programming, documentation or porting is very welcome!
 
 
 # Installing
@@ -94,9 +86,9 @@ See https://github.com/aranym/aranym/wiki
 
 - PrintScreen    - create a screenshot in actual directory
 
-- Alt+Ctrl+Shift+Esc - release the keyboard/mouse input focus so you can use
-                 your keyboard and mouse in other host applications.
-                 Can be changed to other key combo in the Settings.
+- Ctrl+Alt+G     - release the grabbed mouse so you can use it in other host
+                 applications (Cmd+Esc on macOS).
+                 Can be changed to other key combo in the SETUP.
                  Middle mouse does the same job.
 
 - Scroll Lock    - switch between windowed and fullscreen mode
@@ -125,3 +117,10 @@ Visit https://github.com/aranym/ for latest information and source code.
 Help us improve the Wiki documentation at https://github.com/aranym/aranym/wiki
 
 The "Power Without The Price" is back!    https://aranym.github.io/
+
+
+# License
+
+ARAnyM is free software, distributed under the GNU General Public
+License version 2 or (at your option) any later version.
+See the COPYING file for details.

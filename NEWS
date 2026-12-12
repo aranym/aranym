@@ -1,9 +1,106 @@
+2026/12/12 - version 2.0.0 released
+==========
+
+ Seven and a half years after 1.1.0, this release brings fixes and
+ improvements from Thorsten, Philipp, David, Andreas, Thomas, Miro, Chris
+ and others collected over the years, plus a big round of work in December
+ 2026 that makes ARAnyM much friendlier for new users: it downloads EmuTOS
+ by itself, boots straight to the desktop, and the mouse no longer gets
+ trapped in the window. See the git history (and the 'ChangeLog' file, up
+ to 2023) for all the details.
+
+ Notable changes:
+ ----------------
+ * EmuTOS is downloaded automatically from https://aranym.github.io/ into
+   the configuration folder if no operating system is found, so a fresh
+   installation boots to a GEM desktop without any setup
+ * the SETUP GUI no longer opens just because there is no config file;
+   ARAnyM boots straight away and opens SETUP only if no OS can be booted
+ * a TOS or EmuTOS image selected in SETUP after none was found can be
+   booted with the Reboot button, without saving and restarting ARAnyM
+ * the mouse is no longer grabbed at startup by default (GrabMouse = No):
+   it moves in and out of the window freely, and the Atari pointer starts
+   where the host pointer enters the window
+ * a grabbed mouse no longer gets stuck in a "jail" before reaching the
+   edges of the Atari screen (#118)
+ * the default Ungrab hotkey is now Ctrl+Alt+G, which works on Windows
+   too (#66); macOS keeps Cmd+Esc. Existing configs keep their setting:
+   change it in SETUP > Hotkeys, or set "Ungrab = LC+LA+g" in the config
+ * the window title always shows correctly whether the mouse is grabbed
+   and how to release it
+ * new automated builds for every commit, published as the "snapshot"
+   pre-release on GitHub: Linux x86_64 and aarch64 (tarball and AppImage),
+   Windows x86_64 (portable zip and installer) and macOS (Intel and Apple
+   Silicon disk images)
+ * Windows build is now 64-bit, includes the JIT CPU compiler, uses SDL
+   2.32 and offers a portable mode: with portable.txt next to aranym.exe,
+   the configuration and NVRAM are kept in the program folder
+ * native Apple Silicon (arm64) build for macOS (without the JIT compiler);
+   the Xcode project (MacAranym) now targets macOS 10.15 or newer, uses
+   SDL2 only and supports notarized builds
+ * EmuTOS 1 MB images are supported, as is the extended OS header of EmuTOS
+ * nfosmesa is enabled by default, gained new functions and no longer needs
+   Mesa's OSMesa library for building
+
  New features:
  -------------
- * action to be taken on middle mouse button press can now be configured
+ * NatFeat configuration support for EmuTOS (NF_CONFIG)
+ * action taken on middle mouse button press can now be configured
+   (MiddleButton in [IKBD])
  * new "pipe" setting for output written to the parallel port,
    allowing to pass it eg. directly to lpr
- * NatFeat configuration support for EmuTOS
+ * optional user keymap file ("keymap" in the configuration folder) to
+   override the scancode mapping in SDL2 builds (#114)
+ * better support for German keyboards
+ * HostFS: UID and GID options to override the owner and group of the
+   files on the host drives, e.g. 0 for root in FreeMiNT
+ * EiffelSingle option to send single bytes for the Eiffel mouse wheel
+   emulation
+ * SnapshotOlderFormat option to choose the BMP format of screenshots
+ * fVDI driver can draw lines and text on offscreen bitmaps
+ * experimental NetBSD/m68k kernel loader (--enable-netbsd, --netbsd)
+ * new command line option --setup as an alias for --gui
+ * the Atari-side drivers and tools (HOSTFS.DOS, nfcdrom, nfjpeg, nfpci,
+   nfstderr, nfeth-config, nfosmesa) are built and distributed as a
+   separate zip
+ * stripex tool supports the new MiNT+ELF program format
+ * JIT compiler: FPU instructions can be blacklisted by name
+ * glyphs for Latin-5 (ISO 8859-9, CP1254) added to the GUI font
+
+ Bug fixes:
+ ----------
+ * Windows: ARAnyM no longer hangs on exit after DMA sound was used (#122)
+ * Windows: the mouse no longer moves too fast and erratically (#123)
+ * Windows: flickering while the SETUP GUI is open fixed
+ * HOSTFS.DOS: changing to the host drive's root directory works (#120)
+ * HostFS: chmod, creat and mkdir fixed on Cygwin (#112), Fcntl(FUTIME),
+   O_APPEND and DEV_SELECT fixed, file modes converted properly
+ * ATA: SET MULTIPLE MODE is rejected, which no longer confuses CBHD (#119)
+ * TOS 4.04 patches corrected (#45)
+ * IKBD: merging of mouse packets fixed, and a bug when MFP interrupts
+   are disabled
+ * modifier keys are released when the window loses focus, so they no
+   longer get stuck after Alt-Tab
+ * FPU: FCMP with NaN, FREM rounding, conversion of long double to double
+   and moving a floating-point register to an integer fixed
+ * JIT: shift instructions and the rounding mode after fmove.w to memory
+   fixed, and CINVA fixed
+ * DMA sound: crashes and the clicking noise at startup with SDL2 fixed
+ * USB host: bulk transfer timeouts and return values, port enable status
+   and device index fixed
+ * NF SCSI driver and NF DebugPrintf (%ld of negative values on 64-bit
+   hosts) fixed
+ * macOS: garbage config folder path on a first run fixed, and key
+   mapping with SDL2 fixed
+ * config file given on the command line is used with an absolute path
+ * many unchecked string copies into fixed-size buffers fixed
+
+ Build:
+ ------
+ * GitHub Actions replace Travis CI and AppVeyor
+ * builds with musl, LLVM lld, current autoconf, GCC and Xcode, with
+   static SDL, and on ARMv7, FreeBSD and Haiku
+ * glibc wrapper updated up to glibc 2.38
 
 
 2019/04/14 - version 1.1.0 released
