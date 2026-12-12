@@ -64,7 +64,7 @@ Fullscreen = ScrollLock
 #      Grabbing it again automatically needs a TOS that reports the Atari
 #      mouse position to ARAnyM: EmuTOS, or the TOS 4.04 patched by ARAnyM.
 #      (This replaces the old AutoGrabMouse setting, which no longer exists.)
-GrabMouse = Yes
+GrabMouse = No
 
 # start ARAnyM with debugger
 Debugger = No

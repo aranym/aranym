@@ -720,7 +720,7 @@ struct Config_Tag startup_conf[]={
 static void preset_startup()
 {
   bx_options.startup.debugger = false;
-  bx_options.startup.grabMouseAllowed = true;
+  bx_options.startup.grabMouseAllowed = false;
 }
 
 static void postload_startup()
