@@ -1,0 +1,11 @@
+{
+  "compiler": "m68k-atari-mint-gcc (MiNT 20230719) 4.6.4",
+  "build_recipe": "tests/dsp/build-fixtures.py",
+  "guest_sha256": {
+    "DSP.PRG": "f6bf90c45d253230ba0851b0effea041c99d74c09cb741dedd49037d8c078cfb"
+  },
+  "source_sha256": {
+    "guest/dsp.S": "8d7bb24612a9710cc9f996dfd1b946209194be2c25edbdd2ec7ecf9a2e046dc0",
+    "guest/dsp.c": "66a67f44348d99bf562612bb8692bf635d5de95e3d693a213726b53e020bc073"
+  }
+}
