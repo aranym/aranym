@@ -66,8 +66,17 @@ cpudefs.cpp: build68k$(EXEEXT) $(srcdir)/table68k
 cpuemu.cpp: gencpu$(EXEEXT)
 	$(AM_V_GEN)./gencpu$(EXEEXT)
 cpustbl.cpp cpufunctbl.cpp cputbl.h: cpuemu.cpp
+if MODERN040_CORE
+# The WinUAE-derived JIT uses its pregenerated compiler tables
+M040JIT = $(srcdir)/compiler/modern040
+compemu.cpp: $(M040JIT)/upstream-compemu.cpp $(M040JIT)/upstream-compstbl.cpp $(M040JIT)/upstream-comptbl.h
+	$(AM_V_GEN)cp -f $(M040JIT)/upstream-compemu.cpp $@
+	$(AM_V_at)cp -f $(M040JIT)/upstream-compstbl.cpp compstbl.cpp
+	$(AM_V_at)cp -f $(M040JIT)/upstream-comptbl.h comptbl.h
+else
 compemu.cpp: gencomp$(EXEEXT)
 	$(AM_V_GEN)./gencomp$(EXEEXT)
+endif
 compstbl.cpp comptbl.h: compemu.cpp
 
 CLEANFILES = $(BUILT_SOURCES)

@@ -46,6 +46,9 @@
 #endif
 #include "fpu/fpu.h"
 #include "natfeats.h"
+#ifdef MODERN040_CORE
+#include "../modern040/adapter.h"
+#endif
 #include "disasm-glue.h"
 #include "nf_objs.h"
 
@@ -552,6 +555,19 @@ static int building_bus_fault_stack_frame=0;
 
 static void exception_with_source(int nr, uaecptr oldpc, bool interrupt)
 {
+#ifdef MODERN040_CORE
+    /* the modern040 core builds the exception frames of the code it runs */
+    extern bool aranym_upstream_classic_exception_active();
+    const bool classic = aranym_upstream_classic_exception_active();
+    const bool physical_probe = (nr == 2 || nr == 3) && !modern040_owns_exception();
+    const uae_u32 pc = m68k_getpc();
+    const bool fast_guest = pc >= FastRAMBase &&
+        uint64_t(pc) < uint64_t(FastRAMBase) + FastRAMSize;
+    if (!interrupt && !classic && !physical_probe && (modern040_owns_exception() || fast_guest)) {
+        modern040_external_exception(nr);
+        return;
+    }
+#endif
     uae_u32 currpc = m68k_getpc ();
     MakeSR();
 
@@ -657,6 +673,12 @@ void Exception(int nr, uaecptr oldpc)
 
 static void Interrupt(int nr)
 {
+#ifdef MODERN040_CORE
+    if (modern040_owns_interrupt()) {
+        modern040_external_interrupt(nr+24, unsigned(nr));
+        return;
+    }
+#endif
     assert(nr < 8 && nr >= 0);
     exception_with_source(nr+24, 0, true);
 
@@ -667,6 +689,12 @@ static void Interrupt(int nr)
 
 static void SCCInterrupt(int nr)
 {
+#ifdef MODERN040_CORE
+    if (modern040_owns_interrupt()) {
+        modern040_external_interrupt(nr, 5);
+        return;
+    }
+#endif
     // fprintf(stderr, "CPU: in SCCInterrupt\n");
     exception_with_source(nr, 0, true);
 
@@ -675,6 +703,12 @@ static void SCCInterrupt(int nr)
 
 static void MFPInterrupt(int nr)
 {
+#ifdef MODERN040_CORE
+    if (modern040_owns_interrupt()) {
+        modern040_external_interrupt(nr, 6);
+        return;
+    }
+#endif
     // fprintf(stderr, "CPU: in MFPInterrupt\n");
     exception_with_source(nr, 0, true);
 
@@ -690,7 +724,7 @@ int m68k_move2c (int regno, uae_u32 *regp)
 #ifdef USE_JIT
 		 set_cache_state(regs.cacr & 0x8000);
 		 if (*regp & 0x08) {	/* Just to be on the safe side */
-#if defined(CPU_aarch64)
+#if defined(CPU_aarch64) || defined(MODERN040_JIT)
 			flush_icache(0);
 #else
 			flush_icache();
@@ -1017,6 +1051,9 @@ static int m68k_execute_depth = 0;
 
 void m68k_reset (void)
 {
+#ifdef MODERN040_CORE
+    modern040_reset_requested();
+#endif
     regs.s = 1;
     regs.m = 0;
     regs.stopped = 0;
@@ -1051,6 +1088,11 @@ void m68k_reset (void)
 #ifdef FLIGHT_RECORDER
 	log_ptr = 0;
 	memset(frlog, 0, sizeof(frlog));
+#endif
+#ifdef MODERN040_CORE
+	/* translated code can raise an exception before the modern040 core
+	 * has run: set the core up again after every reset */
+	modern040_prepare();
 #endif
 }
 
@@ -1199,11 +1241,26 @@ static void do_trace (void)
     }
 }
 
+#ifdef MODERN040_CORE
+/* while the modern040 core runs the guest, it decides on interrupts */
+static bool external_interrupt_ready(unsigned level)
+{
+    if (modern040_irq_restart_pending())
+        return false;
+    if (modern040_owns_interrupt())
+        return modern040_interrupt_ready(level);
+    return level > regs.intmask;
+}
+#define IRQ_READY(level) external_interrupt_ready(level)
+#else
+#define IRQ_READY(level) ((level) > regs.intmask)
+#endif
+
 #define SERVE_VBL_MFP(resetStop)							\
 {															\
 	if (SPCFLAGS_TEST( SPCFLAG_INT3|SPCFLAG_VBL|SPCFLAG_INT5|SPCFLAG_SCC|SPCFLAG_MFP )) {		\
 		if (SPCFLAGS_TEST( SPCFLAG_INT3 )) {					\
-			if (3 > regs.intmask) {							\
+			if (IRQ_READY(3)) {							\
 				Interrupt(3);								\
 				regs.stopped = 0;							\
 				SPCFLAGS_CLEAR( SPCFLAG_INT3 );				\
@@ -1212,7 +1269,7 @@ static void do_trace (void)
 			}												\
 		}													\
 		if (SPCFLAGS_TEST( SPCFLAG_VBL )) {					\
-			if (4 > regs.intmask) {							\
+			if (IRQ_READY(4)) {							\
 				Interrupt(4);								\
 				regs.stopped = 0;							\
 				SPCFLAGS_CLEAR( SPCFLAG_VBL );				\
@@ -1221,7 +1278,7 @@ static void do_trace (void)
 			}												\
 		}													\
 		if (SPCFLAGS_TEST( SPCFLAG_INT5 )) {					\
-			if (5 > regs.intmask) {							\
+			if (IRQ_READY(5)) {							\
 				Interrupt(5);								\
 				regs.stopped = 0;							\
 				SPCFLAGS_CLEAR( SPCFLAG_INT5 );				\
@@ -1230,7 +1287,7 @@ static void do_trace (void)
 			}												\
 		}													\
 		if (SPCFLAGS_TEST( SPCFLAG_SCC )) {					\
-			if (5 > regs.intmask) {						\
+			if (IRQ_READY(5)) {						\
 				int vector_number=SCCdoInterrupt();			\
 				if(vector_number){					\
 					 SCCInterrupt(vector_number);	        	\
@@ -1244,7 +1301,7 @@ static void do_trace (void)
 			}								\
 		}									\
 		if (SPCFLAGS_TEST( SPCFLAG_MFP )) {					\
-			if (6 > regs.intmask) {							\
+			if (IRQ_READY(6)) {							\
 				int vector_number = MFPdoInterrupt();		\
 				if (vector_number) {						\
 					MFPInterrupt(vector_number);			\
@@ -1339,6 +1396,10 @@ int m68k_do_specialties(void)
 
 void m68k_do_execute (void)
 {
+#ifdef MODERN040_CORE
+    modern040_execute();
+    return;
+#endif
     uae_u32 pc;
     uae_u32 opcode;
     for (;;) {

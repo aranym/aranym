@@ -128,6 +128,11 @@ BASE_IO *getModule(memptr addr)
 	return NULL;
 }
 
+bool HWaccess_unmapped(uaecptr addr)
+{
+	return getModule(addr) == NULL;
+}
+
 ARADATA* getARADATA(){ return aradata; /* (ARADATA*)arhw[ARADATA];*/ }
 MFP* getMFP()		{ return mfp; }
 MIDI* getMIDI()		{ return midi; }

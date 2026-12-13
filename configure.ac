@@ -230,6 +230,13 @@ AC_ARG_ENABLE(spcflags-excl, [AS_HELP_STRING([--enable-spcflags-excl],[enable ex
 
 dnl JIT compiler options.
 AC_ARG_ENABLE(jit-compiler, [AS_HELP_STRING([--enable-jit-compiler],[enable JIT compiler (default=no)])], [WANT_JIT=$enableval], [WANT_JIT=no])
+AC_ARG_ENABLE(modern040-core,
+ [AS_HELP_STRING([--enable-modern040-core],[use the WinUAE-derived 68040 core and x86-64 JIT (needs --enable-jit-compiler and --with-modern040-library, default=no)])],
+ [WANT_MODERN040=$enableval], [WANT_MODERN040=no])
+AC_ARG_WITH(modern040-library,
+ [AS_HELP_STRING([--with-modern040-library=FILE],[the 68040 core library built by tools/build-modern040-library.py])],
+ [MODERN040_LIBRARY=$withval], [MODERN040_LIBRARY=])
+AS_CASE([$WANT_MODERN040], [yes|no], [], [AC_MSG_ERROR([--enable-modern040-core takes yes or no])])
 AC_ARG_ENABLE(jit2, [AS_HELP_STRING([--enable-jit2],[enable JIT (v2) compiler (experimental/ARM only) (default=no)])], [WANT_JIT2=$enableval], [WANT_JIT2=no])
 
 AC_ARG_ENABLE(jit-fpu,
@@ -1530,6 +1537,37 @@ else
   JITSRCS=""
   GENJITSRCS=""
 fi
+dnl The WinUAE-derived 68040 core and its x86-64 JIT (src/modern040 and
+dnl src/uae_cpu/compiler/modern040).  Without --enable-modern040-core
+dnl nothing here changes the build.
+if test "x$WANT_MODERN040" = xyes; then
+  if ! $HAVE_X86_64 || test "x$WANT_JIT" != xyes || test "x$WANT_MMU" != xno; then
+    AC_MSG_ERROR([--enable-modern040-core needs an x86-64 host and --enable-jit-compiler, without --enable-fullmmu (the core does the 68040 paging itself)])
+  fi
+  AS_CASE([$OS_TYPE], [linux], [], [AC_MSG_ERROR([--enable-modern040-core is supported on Linux hosts only])])
+  AS_CASE([$MODERN040_LIBRARY], [/*], [], [AC_MSG_ERROR([give the absolute path of libmodern040.a with --with-modern040-library (see tools/build-modern040-library.py)])])
+  if test ! -r "$MODERN040_LIBRARY"; then
+    AC_MSG_ERROR([cannot read $MODERN040_LIBRARY])
+  fi
+  modern040_save_LIBS=$LIBS
+  LIBS="$MODERN040_LIBRARY $LIBS"
+  AC_LANG_PUSH([C++])
+  AC_LINK_IFELSE([AC_LANG_PROGRAM([[extern "C" int m040_get_state(void *);]], [[return m040_get_state(0);]])],
+    [], [AC_MSG_ERROR([$MODERN040_LIBRARY does not link with this C++ compiler])])
+  AC_LANG_POP([C++])
+  LIBS=$modern040_save_LIBS
+  DEFINES="$DEFINES -DMODERN040_JIT -DMODERN040_CORE"
+  if test "x$WANT_JIT_FPU" = xyes; then
+    DEFINES="$DEFINES -DMODERN040_FPU_JIT"
+  fi
+  CXXFLAGS="$CXXFLAGS -std=gnu++17"
+  FPE_CORE_TEST_ORDER=ieee
+  CFLAGS="$CFLAGS -fno-pie"
+  CXXFLAGS="$CXXFLAGS -fno-pie"
+  LDFLAGS="$LDFLAGS -no-pie"
+fi
+AM_CONDITIONAL([MODERN040_CORE], test "$WANT_MODERN040" = yes)
+AC_SUBST([MODERN040_LIBRARY])
 AM_CONDITIONAL([USE_JIT], test "$WANT_JIT" = "yes")
 AM_CONDITIONAL([USE_JIT_FPU], test "$WANT_JIT_FPU" = "yes")
 AM_CONDITIONAL([ARM_FPU_JIT], test "$WANT_JIT_FPU" = "yes" && test "$WANT_ARM64_JIT" = yes)
@@ -2464,6 +2502,7 @@ echo "SDL version ................... ........ : $sdl_version"
 echo "SDL static .................... ........ : $sdl_static"
 echo "Use exclusive spcflags handling ........ : $WANT_SPCFLAGS_EXCL"
 echo "Use JIT compiler ....................... : $WANT_JIT"
+echo "Use the WinUAE-derived 68040 core ...... : $WANT_MODERN040"
 echo "Use JIT compiler for FPU instructions .. : $WANT_JIT_FPU"
 echo "JIT debug mode ......................... : $WANT_JIT_DEBUG"
 echo "Floating-Point emulation core .......... : $FPE_CORE"
