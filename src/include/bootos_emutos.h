@@ -32,7 +32,7 @@ class EmutosBootOs : public BootOs {
 		virtual const char *type() { return "EMUTOS"; };
 	
 	private:
-		void emutos_patch(bool cold) ARANYM_THROWS(AranymException);
+		void emutos_load(bool cold) ARANYM_THROWS(AranymException);
 };
 
 #endif /* BOOTOSEMUTOS_H */
