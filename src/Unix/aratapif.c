@@ -32,7 +32,9 @@
  *          20010404 - Arnaldo Carvalho de Melo, use setlocale
  */
 
-#include "linux/libcwrap.h"
+#ifdef HAVE_CONFIG_H
+#include "config.h" /* includes linux/libcwrap.h if configured with --enable-old-glibc */
+#endif
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <sys/ioctl.h>
