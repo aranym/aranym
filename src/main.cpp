@@ -29,6 +29,7 @@
 #include "input.h"
 #include "hardware.h"
 #include "peripheral_clock.h"
+#include <algorithm>
 #include "scc.h"
 #include "parameters.h"
 #include "host.h"			// for the HostScreen
@@ -146,11 +147,22 @@ void do_vbl_irq()
 /*
  * the following function is called from the CPU emulation anytime
  */
+static uint64_t last_system_ns = 0, last_vbl_ns = 0;
+
+/* When the 200 Hz system work or the VBL is next due on the peripheral clock.
+   The clock raises the internal interrupt then, so both keep step with the
+   MFP timers even when the host timer below is late. */
+uint64_t system_timer_deadline_ns(uint64_t now)
+{
+    if (now < last_system_ns || now < last_vbl_ns)
+        return now;
+    return std::min(last_system_ns + 5000000, last_vbl_ns + 20000000);
+}
+
 void invoke200HzInterrupt()
 {
     peripheral_clock_service();
     const auto now = peripheral_clock_now_ns();
-    static uint64_t last_system_ns = 0, last_vbl_ns = 0;
     if (now < last_system_ns) last_system_ns = now;
     if (now < last_vbl_ns) last_vbl_ns = now;
     if (now - last_system_ns >= 5000000) {

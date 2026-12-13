@@ -3,6 +3,7 @@
 #include "peripheral_clock.h"
 #include "hardware.h"
 #include "cpu_emulation.h"
+#include "main.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -175,6 +176,8 @@ void peripheral_clock_service()
         }
     }
     servicing = false;
+    if (last_service_time >= system_timer_deadline_ns(last_service_time))
+        TriggerInternalIRQ();
     peripheral_clock_reschedule();
 }
 
@@ -183,6 +186,7 @@ void peripheral_clock_reschedule()
     if (servicing) return;
     const auto now = last_service_time;
     auto deadline = never;
+    deadline = std::min(deadline, system_timer_deadline_ns(now));
     if (auto *device = getMFP()) deadline = std::min(deadline, device->next_deadline_ns());
     if (auto *device = getDSP()) deadline = std::min(deadline, device->next_deadline_ns());
     if (auto *device = getCROSSBAR()) {
