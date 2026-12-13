@@ -41,7 +41,6 @@ enum {
 */
 	M68K_EMUL_BREAK = 0x7101,		// 0x7101 - breakpoint
 	M68K_EMUL_RESET = 0x7102,
- 	M68K_EMUL_EXIT = 0x7103,
 	M68K_EMUL_INIT = 0x7104,
 	M68K_EMUL_OP_PUT_SCRAP = 0x712a,	// 0x712a - used in TOS ROM patch
 	M68K_EMUL_OP_CPUDEBUG_ON = 0x7139,	// 0x7139 - cpu_debugging on

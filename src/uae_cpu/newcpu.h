@@ -295,7 +295,6 @@ extern void m68k_reset (void);
 extern void m68k_enter_debugger(void);
 extern int m68k_do_specialties(void);
 extern void m68k_instr_set(void);
-uae_u32 linea68000(uae_u16 opcode);
 
 /* Opcode of faulting instruction */
 extern uae_u16 last_op_for_exception_3;
