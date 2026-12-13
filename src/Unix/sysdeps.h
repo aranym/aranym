@@ -119,8 +119,13 @@
 #endif
 
 #ifdef HAVE_FCNTL_H
-/* make sure fcntl() does not get redirected to fcntl64() in 32bit builds */
-# if defined(__linux__) && __SIZEOF_POINTER__ < 8
+/*
+ * When building for old glibc versions, make sure fcntl() does not get
+ * redirected to fcntl64() in 32bit builds (only available in glibc >= 2.28).
+ * Must not be done if 64bit time_t is used (needs glibc >= 2.34 anyway):
+ * it conflicts with the declaration in <fcntl.h>.
+ */
+# if defined(__linux__) && defined(ENABLE_OLD_GLIBC) && !defined(__USE_TIME64_REDIRECTS) && __SIZEOF_POINTER__ < 8
 #  undef fcntl
 #  ifdef __cplusplus
 extern "C"
@@ -128,7 +133,7 @@ extern "C"
 int fcntl(int __fd, int __cmd, ...) __asm__("fcntl");
 # endif
 # include <fcntl.h>
-# if defined(__linux__) && __SIZEOF_POINTER__ < 8
+# if defined(__linux__) && defined(ENABLE_OLD_GLIBC) && !defined(__USE_TIME64_REDIRECTS) && __SIZEOF_POINTER__ < 8
 #  undef fcntl
 # endif
 #endif
