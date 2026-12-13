@@ -88,6 +88,14 @@
 	static char * next_address_32bit = (char *)MAP_BASE;
 #endif
 
+#if defined(HAVE_MMAP_VM) && defined(__linux__) && \
+	!defined(HAVE_MMAP_ANON) && !defined(HAVE_MMAP_ANONYMOUS)
+	/* Linux always has anonymous mappings, whatever configure found. A
+	   mapping of /dev/zero cannot be made executable where /dev is mounted
+	   noexec, and the JIT needs that for its code.  */
+	#define HAVE_MMAP_ANONYMOUS 1
+#endif
+
 #ifdef HAVE_MMAP_VM
 	#ifdef HAVE_MMAP_ANON
 	#define map_flags	(MAP_ANON | MAP_EXTRA_FLAGS)
