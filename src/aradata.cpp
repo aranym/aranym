@@ -37,6 +37,15 @@ ARADATA::ARADATA(memptr addr, uint32 size) : BASE_IO(addr, size)
 	reset();
 }
 
+bool ARADATA::getAtariScreenSize(int &width, int &height)
+{
+	if (abase == 0)
+		return false;
+	width = ReadHWMemInt16(abase - 0x0c);	// V_REZ_HZ
+	height = ReadHWMemInt16(abase - 0x04);	// V_REZ_VT
+	return width > 0 && height > 0;
+}
+
 int ARADATA::getAtariMouseX()
 {
 	if (abase)
@@ -55,10 +64,9 @@ void ARADATA::setAtariMousePosition(int x, int y)
 {
 	mouse_x = x;
 	mouse_y = y;
-	if (abase != 0)
+	int width, height;
+	if (getAtariScreenSize(width, height))
 	{
-		int width = ReadHWMemInt16(abase - 0x0c);
-		int height = ReadHWMemInt16(abase - 0x04);
 		if (x >= 0 && x < width)
 			WriteHWMemInt16(abase - 0x25a, x);
 		if (y >= 0 && y < height)

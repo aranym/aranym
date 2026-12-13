@@ -82,6 +82,7 @@ class HostScreen: public DirtyRects
 	
 	int atari_mouse_xpos;
 	int atari_mouse_ypos;
+	void getAtariScreenRect(int &width, int &height, SDL_Rect &rect);
 
 	bool recording;
 	
@@ -186,6 +187,11 @@ class HostScreen: public DirtyRects
 	void UpdateGrabCaption();
 	void grabTheMouse();
 	void releaseTheMouse();
+	// size of the Atari screen area the mouse pointer can move in
+	void getAtariMouseArea(int &width, int &height);
+	// convert between positions in the window and on the Atari screen
+	void WindowToAtariPosition(int &x, int &y);
+	void AtariToWindowPosition(int &x, int &y);
 	void RememberAtariMouseCursorPosition();
 	void RestoreAtariMouseCursorPosition(int xpos, int ypos);
 	bool HasInputFocus();

@@ -557,6 +557,7 @@ void HostScreen::setVideoMode(int width, int height, int bpp)
 
 		int xpos, ypos;
 		SDL_GetMouseState(&xpos, &ypos);
+		WindowToAtariPosition(xpos, ypos);
 		if (atari_mouse_xpos >= 0 && atari_mouse_ypos >= 0) {
 			int delta_x = xpos - atari_mouse_xpos;
 			int delta_y = ypos - atari_mouse_ypos;
@@ -972,10 +973,85 @@ void HostScreen::releaseTheMouse()
 	ARADATA *ara = getARADATA();
 	if (ara && ara->isAtariMouseDriver()) {
 		RememberAtariMouseCursorPosition();
-		WarpMouse(atari_mouse_xpos, atari_mouse_ypos);
+		int xpos = atari_mouse_xpos;
+		int ypos = atari_mouse_ypos;
+		AtariToWindowPosition(xpos, ypos);
+		WarpMouse(xpos, ypos);
 	}
 }
 
+
+// Find out where the Atari screen is in the window, see drawSurfaceToScreen().
+// Returns the size of its visible part in Atari pixels, and the position and
+// size of that part in the window. The sizes differ in low resolutions, where
+// the VIDEL surface has doubled pixels, and with the OpenGL zoom.
+void HostScreen::getAtariScreenRect(int &width, int &height, SDL_Rect &rect)
+{
+	int winw = getWidth();
+	int winh = getHeight();
+	ARADATA *ara = getARADATA();
+
+	if (!ara || !ara->getAtariScreenSize(width, height)) {
+		width = winw;
+		height = winh;
+		rect.x = rect.y = 0;
+		rect.w = winw;
+		rect.h = winh;
+		return;
+	}
+
+	bool videl = numScreen == SCREEN_VIDEL && lastVidelWidth > 0 && lastVidelHeight > 0;
+	int w = videl ? lastVidelWidth : width;
+	int h = videl ? lastVidelHeight : height;
+
+	if (videl && bx_options.opengl.enabled && bx_options.autozoom.enabled) {
+		if (bx_options.autozoom.integercoefs && winw >= w && winh >= h) {
+			w *= winw / w;
+			h *= winh / h;
+		} else {
+			w = winw;
+			h = winh;
+		}
+	}
+	// only the top left part is visible if the window is smaller
+	if (w > winw) {
+		width = std::max(width * winw / w, 1);
+		w = winw;
+	}
+	if (h > winh) {
+		height = std::max(height * winh / h, 1);
+		h = winh;
+	}
+	rect.x = (winw - w) / 2;
+	rect.y = (winh - h) / 2;
+	rect.w = w;
+	rect.h = h;
+}
+
+void HostScreen::getAtariMouseArea(int &width, int &height)
+{
+	SDL_Rect rect;
+	getAtariScreenRect(width, height, rect);
+}
+
+void HostScreen::WindowToAtariPosition(int &x, int &y)
+{
+	int width, height;
+	SDL_Rect rect;
+	getAtariScreenRect(width, height, rect);
+	// the window border around the Atari screen belongs to its edge
+	x = std::min(std::max((x - rect.x) * width / rect.w, 0), width - 1);
+	y = std::min(std::max((y - rect.y) * height / rect.h, 0), height - 1);
+}
+
+void HostScreen::AtariToWindowPosition(int &x, int &y)
+{
+	int width, height;
+	SDL_Rect rect;
+	getAtariScreenRect(width, height, rect);
+	x = rect.x + x * rect.w / width;
+	y = rect.y + y * rect.h / height;
+}
 
 // remember the current Atari mouse cursor position
 void HostScreen::RememberAtariMouseCursorPosition()
@@ -992,6 +1068,7 @@ void HostScreen::RememberAtariMouseCursorPosition()
 void HostScreen::RestoreAtariMouseCursorPosition(int xpos, int ypos)
 {
 	if (atari_mouse_xpos >= 0 && atari_mouse_ypos >= 0) {
+		WindowToAtariPosition(xpos, ypos);
 		D(bug("Restoring mouse cursor pointer to [%d, %d]", xpos, ypos));
 		int delta_x = xpos - atari_mouse_xpos;
 		int delta_y = ypos - atari_mouse_ypos;

@@ -40,6 +40,8 @@ public:
 	bool isAtariMouseDriver()	{ return abase != 0 || mouseDriver; }
 	// setAtariMousePosition() moves the Atari pointer (via Line-A)
 	bool canSetAtariMousePosition()	{ return abase != 0; }
+	// size of the Atari screen in pixels (via Line-A), false if not known
+	bool getAtariScreenSize(int &width, int &height);
 	int getAtariMouseX();
 	int getAtariMouseY();
 	void setAtariMousePosition(int x, int y);

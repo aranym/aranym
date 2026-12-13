@@ -1523,12 +1523,13 @@ static void process_mouse_event(const SDL_Event &event)
 			(yrel < 0 && getARADATA()->getAtariMouseY() == 0))
 			mouseOut = true;
 
-		// same check but for bottom and right side of our window
-		int hostw = video->getWidth();
-		int hosth = video->getHeight();
+		// same check but for bottom and right side of the Atari screen,
+		// which can be smaller than our window
+		int areaw, areah;
+		video->getAtariMouseArea(areaw, areah);
 
-		if ((xrel > 0 && getARADATA()->getAtariMouseX() >= hostw - 1) ||
-			(yrel > 0 && getARADATA()->getAtariMouseY() >= hosth - 1))
+		if ((xrel > 0 && getARADATA()->getAtariMouseX() >= areaw - 1) ||
+			(yrel > 0 && getARADATA()->getAtariMouseY() >= areah - 1))
 			mouseOut = true;
 	}
 }
