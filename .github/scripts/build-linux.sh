@@ -54,6 +54,8 @@ if $test_arm64_jit; then
 		--firmware emutos-aranym.img --output arm64-jit-results/guest
 	python3 tests/arm-fpu/run.py --emulator build-jit/src/aranym \
 		--firmware emutos-aranym.img --output arm64-jit-results/fpu
+	python3 tests/jit-guest/run.py --emulator build-jit/src/aranym \
+		--firmware emutos-aranym.img
 	echo "::endgroup::"
 fi
 
