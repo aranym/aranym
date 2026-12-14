@@ -56,7 +56,7 @@
     "compemu_support_arm.cpp": {
       "upstream_path": "src/jit/arm/compemu_support_arm.cpp",
       "upstream_sha256": "b697188dcb3d4df9a7959f93d3c03942a2c8b273a793b438cfd7d0ae22391ad6",
-      "integrated_sha256": "f1037e0f9c5e60238da24c4a4d26b13a994e8090839e593b31dde95be53a4d74"
+      "integrated_sha256": "7f2567faddbf1bec220a1f9cf34e388623e7df1295e83cd513a5c9ae16a904a9"
     },
     "compstbl_arm.cpp": {
       "upstream_path": "src/jit/arm/compstbl_arm.cpp",

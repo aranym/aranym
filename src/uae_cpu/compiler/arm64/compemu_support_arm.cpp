@@ -3122,17 +3122,14 @@ STATIC_INLINE void create_popalls(void)
             jit_log("WARNING: Could not allocate popallspace!");
             if (currprefs.cachesize > 0)
             {
-#if defined(_WIN32) && defined(CPU_AARCH64)
-                /* Windows ARM64: RWX allocations can be denied by VBS/HVCI or
-                 * similar security policies (commonly seen in VMware WoA VMs).
-                 * Rather than jit_abort() (which kills the process), log
-                 * clearly and fall back to the interpreter — the caller will
-                 * call disable_jit_runtime() on our NULL pushall_call_handler. */
-                jit_log("ARM64: Windows RWX allocation denied — disabling JIT. "
-                    "Check VBS/HVCI/Arbitrary Code Guard policy in the VM.");
-#else
-                jit_abort("Could not allocate popallspace!");
-#endif
+                /* RWX allocations can be denied by security policies:
+                 * VBS/HVCI or Arbitrary Code Guard on Windows, SELinux
+                 * deny_execmem or PaX MPROTECT on Linux. Rather than
+                 * jit_abort() (which kills the process), log clearly and
+                 * fall back to the interpreter: compiler_init() calls
+                 * disable_jit_runtime() on our NULL pushall_call_handler. */
+                jit_log("ARM64: RWX allocation denied — disabling JIT. "
+                    "Check the host's executable memory policy.");
             }
             /* This is not fatal if JIT is not used. If JIT is
              * turned on, it will crash, but it would have crashed
