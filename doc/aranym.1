@@ -20,6 +20,7 @@ ARAnyM \- Atari Running on Any Machine
 .SH SYNOPSIS
 .B aranym
 .RI [ options ]
+.RI [ file ]
 .br
 .SH DESCRIPTION
 .PP
@@ -27,6 +28,27 @@ ARAnyM \- Atari Running on Any Machine
 .\" \fI<whatever>\fP escape sequences to invode bold face and italics, 
 .\" respectively.
 The main goal of the \fBARAnyM\fP project is to create a virtual machine that would allow everyone to install, use and improve Atari ST/TT/Falcon/clones operating systems and their applications.
+.SH RUNNING A PROGRAM
+If a \fIfile\fP is given, ARAnyM boots from drive A: and runs it. It can be:
+.TP
+an Atari program
+(PRG, APP, TOS, TTP or GTP). The resource file (RSC) of the same name in the
+same folder is made available as well.
+.TP
+a ZIP archive
+The program closest to the top folder of the archive is started. If there are
+more of them, it has to be named like the archive, otherwise a window with
+the contents of the archive is opened. If there is no program, but a single
+floppy image, it is inserted.
+.TP
+a floppy image
+(ST, IMG or IMA, not compressed). It is inserted as it is, so it has to start
+the program itself.
+.PP
+Programs and the contents of archives are copied to a temporary floppy image
+(at most 20 MB), which is deleted when ARAnyM exits, so everything the program
+saves to drive A: is lost. FreeMiNT is not loaded by EmuTOS in this case. These
+temporary settings are not saved to the configuration file.
 .SH OPTIONS
 These programs follow the usual GNU command line syntax, with long
 options starting with two dashes (`-').

@@ -6,6 +6,9 @@ You can get it from https://www.libsdl.org/ or from your OS distribution vendor.
 The old libSDL 1.2.10 or newer still works (configure --disable-sdl2), but it
 is no longer recommended.
 
+zlib (https://zlib.net/) is optional, it is needed for running programs from
+ZIP archives and for compressed Linux and NetBSD kernels.
+
 If you want to compile source fetched from Git you also need
 automake, libtool and autoconf (http://www.gnu.org/ or your OS vendor).
 

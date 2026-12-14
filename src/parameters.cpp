@@ -38,6 +38,7 @@
 #include "main.h"
 #include "nf_objs.h"
 #include "nf_config.h"
+#include "run_program.h"
 
 #define DEBUG 0
 #include "debug.h"
@@ -1675,8 +1676,10 @@ const struct Config_Section *getConfigSections(void)
 
 /*************************************************************************/
 static void usage (int status) {
-  printf ("Usage: %s [OPTIONS]\n", program_name);
+  printf ("Usage: %s [OPTIONS] [FILE]\n", program_name);
   printf ("\
+Run FILE, an Atari program, a ZIP archive with it, or a floppy image.\n\
+\n\
 Options:\n\
   -a, --floppy NAME               floppy image file NAME\n\
   -e, --emutos                    boot EmuTOS\n\
@@ -2171,7 +2174,68 @@ bool loadSettings(const char *cfg_file) {
 	return ret;
 }
 
+/*
+ * Options changed for running the program from the command line. They are
+ * not supposed to be saved to the config file.
+ */
+static struct {
+	char floppy_path[sizeof(bx_options.floppy.path)];
+	char bootstrap_path[sizeof(bx_options.bootstrap_path)];
+	char bootdrive;
+} program_options, user_options;
+static bool running_program = false;
+
+static bool runProgram(const char *filename)
+{
+	std::string error;
+	std::string image = prepareProgramFloppy(filename, error);
+	if (error.empty() && image.size() >= sizeof(program_options.floppy_path))
+		error = "the path is too long";
+	if (!error.empty()) {
+		panicbug("Cannot run '%s': %s", filename, error.c_str());
+		return false;
+	}
+
+	strcpy(user_options.floppy_path, bx_options.floppy.path);
+	strcpy(user_options.bootstrap_path, bx_options.bootstrap_path);
+	user_options.bootdrive = bx_options.bootdrive;
+
+	// boot from the floppy, and don't let EmuTOS load FreeMiNT instead
+	strcpy(program_options.floppy_path, image.c_str());
+	strcpy(program_options.bootstrap_path, "");
+	program_options.bootdrive = 'A';
+
+	strcpy(bx_options.floppy.path, program_options.floppy_path);
+	strcpy(bx_options.bootstrap_path, program_options.bootstrap_path);
+	bx_options.bootdrive = program_options.bootdrive;
+	running_program = true;
+	return true;
+}
+
+static bool writeSettings(const char *fs);
+
 bool saveSettings(const char *fs)
+{
+	if (!running_program)
+		return writeSettings(fs);
+
+	// save the original values of those options the user has not changed
+	bool floppy = strcmp(bx_options.floppy.path, program_options.floppy_path) == 0;
+	bool bootstrap = strcmp(bx_options.bootstrap_path, program_options.bootstrap_path) == 0;
+	bool bootdrive = bx_options.bootdrive == program_options.bootdrive;
+	if (floppy) strcpy(bx_options.floppy.path, user_options.floppy_path);
+	if (bootstrap) strcpy(bx_options.bootstrap_path, user_options.bootstrap_path);
+	if (bootdrive) bx_options.bootdrive = user_options.bootdrive;
+
+	bool ret = writeSettings(fs);
+
+	if (floppy) strcpy(bx_options.floppy.path, program_options.floppy_path);
+	if (bootstrap) strcpy(bx_options.bootstrap_path, program_options.bootstrap_path);
+	if (bootdrive) bx_options.bootdrive = program_options.bootdrive;
+	return ret;
+}
+
+static bool writeSettings(const char *fs)
 {
 	presave_cfg();
 
@@ -2293,13 +2357,22 @@ bool decode_switches(int argc, char **argv)
 	early_cmdline_check(argc, argv);
 	preset_cfg();
 	decode_ini_file(config_file);
-	process_cmdline(argc, argv);
+	int file = process_cmdline(argc, argv);
 	postload_cfg();
 
 	if (saveConfigFile) {
 		D(bug("Storing configuration to file '%s'", config_file));
 		if (saveSettings(config_file))
 			loadSettings(config_file);
+	}
+
+	if (file < argc) {
+		if (file + 1 < argc) {
+			panicbug("Only one file can be run");
+			return false;
+		}
+		if (!runProgram(argv[file]))
+			return false;
 	}
 
 	return true;
