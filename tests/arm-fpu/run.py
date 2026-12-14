@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import argparse,hashlib,json,os,platform,re,shutil,statistics,subprocess,sys,tempfile,threading,time
 from pathlib import Path
+# every check below is an assert: python -O or PYTHONOPTIMIZE would skip them all
+if not __debug__:sys.exit('run.py: asserts are disabled (python -O or PYTHONOPTIMIZE), refusing to run')
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
