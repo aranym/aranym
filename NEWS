@@ -1,3 +1,45 @@
+2026/12/?? - version 2.1.1 released
+==========
+
+ This release fixes problems found in the new AArch64 JIT compiler and a
+ few older ones in the CPU emulation and the x86 JIT.
+
+ AArch64 JIT:
+ ------------
+ * JITCacheSize is limited to 131070 KB: generated code can only jump
+   128 MB far, and with a larger cache ARAnyM crashed once the
+   translations filled it beyond that
+ * when the host refuses memory that is both writable and executable
+   (SELinux deny_execmem, PaX MPROTECT), ARAnyM falls back to the
+   interpreter instead of aborting at start
+ * translated code checks for pending interrupts, STOP and trace at the
+   end of every block, as the x86 JIT does, not only when its time slice
+   runs out
+ * switching the FPU JIT on or off at run time drops all translated code,
+   also with JITLazyFlush
+
+ CPU and both JITs:
+ ------------------
+ * an EmulOp that raises an exception no longer moves the PC past the
+   EMULOP afterwards, which returned from the exception to a wrong address
+   (all hosts but AArch64)
+ * the JIT control EmulOp reports the instruction cache state correctly
+   (it always said off), so a program that writes that state back no
+   longer switches the JIT translation off
+ * a CPU reset drops the translated code, as the instruction cache is off
+   after it
+ * x86 JIT: with the trace bit set (after RTE or MOVE to SR), the trace
+   exception comes after the first instruction, not after a whole block of
+   translated code
+
+ Other changes:
+ --------------
+ * the FPU JIT code for 32-bit ARM, which was never built, is gone
+ * CI runs new regression programs on the AArch64 JIT, comparing them
+   with the interpreter (tests/jit-guest), also with a JITCacheSize beyond
+   the limit and with writable and executable memory refused
+
+
 2026/12/12 - version 2.1.0 released
 ==========
 
@@ -40,6 +82,7 @@
    debugging disassembly needs the system's libopcodes now (#96)
  * CI builds the source tarball on every run and tests the AArch64 JIT
    on Linux and macOS before shipping it
+
 
 2026/12/12 - version 2.0.0 released
 ==========
