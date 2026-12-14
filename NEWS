@@ -31,13 +31,17 @@
  * x86 JIT: with the trace bit set (after RTE or MOVE to SR), the trace
    exception comes after the first instruction, not after a whole block of
    translated code
+ * x86-64 JIT: no longer crashes at start on hosts where /dev is mounted
+   noexec. Since 2023 configure failed its memory allocator tests, so the
+   JIT code was mapped from /dev/zero, which can't be executable there
 
  Other changes:
  --------------
  * the FPU JIT code for 32-bit ARM, which was never built, is gone
- * CI runs new regression programs on the AArch64 JIT, comparing them
-   with the interpreter (tests/jit-guest), also with a JITCacheSize beyond
-   the limit and with writable and executable memory refused
+ * CI runs new regression programs on the AArch64 and x86-64 JITs,
+   comparing them with the interpreter (tests/jit-guest); on AArch64 also
+   with a JITCacheSize beyond the limit and with writable and executable
+   memory refused
 
 
 2026/12/12 - version 2.1.0 released
