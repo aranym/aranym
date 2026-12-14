@@ -8,7 +8,7 @@ Needs GNU binutils for m68k (Debian/Ubuntu: binutils-m68k-linux-gnu).
 import argparse,struct,subprocess,tempfile
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
-TESTS={1:'CACHEST',2:'RTETRACE',3:'STOP'}
+TESTS={1:'CACHEST',2:'RTETRACE',3:'STOP',4:'JITFPU'}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

@@ -10,6 +10,9 @@
 |          traces exactly the first instruction of that block.
 |   TEST=3 stop:       STOP followed by an already translated block lets
 |          the interrupt in before the instruction after STOP runs.
+|   TEST=4 jitfpu:     the same FPU code gives the same result before and
+|          after JITFPU is switched off and on again with the JIT control
+|          EmulOp (run with JITFPU = Yes).
 |
 | Output lines start with "JITCHK", the last one is "JITCHK <name> PASS"
 | or "JITCHK <name> FAIL", and NF_EXIT returns the failure code (0: pass).
@@ -42,6 +45,10 @@ start:
 .if TEST == 3
 	bsr	test_stop
 	lea	msg_name3(%pc),%a0
+.endif
+.if TEST == 4
+	bsr	test_jitfpu
+	lea	msg_name4(%pc),%a0
 .endif
 
 	bsr	print			| "JITCHK <name> "
@@ -230,6 +237,127 @@ irq_handler:
 	rte
 
 |----------------------------------------------------------------------
+| TEST 4: FPU code across a JITFPU off/on switch
+
+test_jitfpu:
+	bsr	fpu_phase		| JITFPU as configured (on)
+	move.l	%d0,%d4
+	move.l	%d1,%d3			| d3: calls that gave another result
+	moveq	#0,%d1
+	bsr	set_jitfpu		| off
+	move.l	%d0,%d6
+	bsr	fpu_phase
+	move.l	%d0,%d5
+	add.l	%d1,%d3
+	moveq	#1,%d1
+	bsr	set_jitfpu		| on again
+	move.l	%d0,%d2
+	bsr	fpu_phase
+	add.l	%d1,%d3
+	lea	fres_on2(%pc),%a0
+	move.l	%d0,(%a0)
+
+	lea	lbl_fpu_on(%pc),%a0
+	move.l	%d4,%d0
+	bsr	printhex
+	lea	lbl_fpu_off(%pc),%a0
+	move.l	%d5,%d0
+	bsr	printhex
+	lea	lbl_fpu_on2(%pc),%a0
+	move.l	fres_on2(%pc),%d0
+	bsr	printhex
+	lea	lbl_fpu_mis(%pc),%a0
+	move.l	%d3,%d0
+	bsr	printhex
+	lea	lbl_fpu_boff(%pc),%a0
+	move.l	%d6,%d0
+	bsr	printhex
+	lea	lbl_fpu_bon(%pc),%a0
+	move.l	%d2,%d0
+	bsr	printhex
+
+	tst.l	%d3			| every call gave its phase's result
+	beq.s	1f
+	moveq	#1,%d7
+	rts
+1:	cmp.l	%d4,%d5			| and the phases agree
+	bne.s	2f
+	cmp.l	fres_on2(%pc),%d4
+	beq.s	3f
+2:	moveq	#2,%d7
+	rts
+3:	tst.l	%d6			| the EmulOp reports JITFPU off
+	beq.s	4f
+	moveq	#3,%d7
+4:	rts
+
+| d1 = 0 or 1: set JITFPU, keep the other JIT control bits as they are.
+| -> d0 = JITFPU bit as reported afterwards
+set_jitfpu:
+	moveq	#-1,%d0
+	.word	0x713b			| query
+	andi.l	#0xfffffffd,%d0
+	add.l	%d1,%d1
+	or.l	%d1,%d0
+	.word	0x713b			| set
+	moveq	#-1,%d0
+	.word	0x713b
+	lsr.l	#1,%d0
+	andi.l	#1,%d0
+	rts
+
+| 64 calls of fpu_calc -> d0 = result of the first, d1 = calls that differ
+fpu_phase:
+	movem.l	%d2-%d6,-(%sp)
+	bsr	fpu_calc
+	move.l	%d0,%d4
+	moveq	#0,%d6
+	moveq	#63,%d5
+1:	bsr	fpu_calc
+	cmp.l	%d4,%d0
+	beq.s	2f
+	addq.l	#1,%d6
+2:	dbra	%d5,1b
+	move.l	%d4,%d0
+	move.l	%d6,%d1
+	movem.l	(%sp)+,%d2-%d6
+	rts
+
+| Register to register operations, which the AArch64 FPU JIT translates,
+| on values that are exact in double precision, plus sqrt(2)^2, which
+| is not. -> d0 = sum of the results' bits
+fpu_calc:
+	lea	fbuf(%pc),%a0
+	moveq	#0,%d0
+	fmove.l	#7,%fp0
+	fmove.l	#4,%fp1
+	fdiv.x	%fp1,%fp0		| 1.75
+	fmove.l	#12,%fp2
+	fmul.x	%fp2,%fp0		| 21
+	fmove.x	%fp0,%fp3
+	fmul.x	%fp3,%fp3		| 441
+	fsqrt.x	%fp3,%fp4		| 21
+	fsub.x	%fp4,%fp0		| 0
+	fadd.x	%fp3,%fp0		| 441
+	fmove.l	#3,%fp5
+	fdiv.x	%fp5,%fp0		| 147
+	fmove.l	#2,%fp6
+	fsqrt.x	%fp6,%fp6
+	fmul.x	%fp6,%fp6		| 2.0000000000000004
+	fcmp.x	%fp4,%fp0		| 147 > 21
+	fbgt	1f
+	addi.l	#0x10000,%d0
+1:	fmove.d	%fp0,(%a0)
+	add.l	(%a0),%d0
+	add.l	4(%a0),%d0
+	fmove.d	%fp4,(%a0)
+	add.l	(%a0),%d0
+	fmove.d	%fp6,(%a0)
+	add.l	(%a0),%d0
+	add.l	4(%a0),%d0
+	rts
+
+|----------------------------------------------------------------------
 | NatFeats and output
 
 nfid:					| a0 = name -> d0 = id
@@ -280,6 +408,9 @@ trace_pc:	.long	0
 irq_count:	.long	0
 irq_late:	.long	0
 stop_flag:	.word	0
+	.balign	4
+fres_on2:	.long	0
+fbuf:		.long	0,0
 hexbuf:		.ascii	"00000000\r\n\0"
 hexdigits:	.ascii	"0123456789abcdef"
 name_stderr:	.asciz	"NF_STDERR"
@@ -287,6 +418,7 @@ name_exit:	.asciz	"NF_EXIT"
 msg_name1:	.asciz	"JITCHK cachestate "
 msg_name2:	.asciz	"JITCHK rtetrace "
 msg_name3:	.asciz	"JITCHK stop "
+msg_name4:	.asciz	"JITCHK jitfpu "
 msg_pass:	.asciz	"PASS\r\n"
 msg_fail:	.asciz	"FAIL\r\n"
 lbl_state_on:	.asciz	"JITCHK cachestate cache-bit-when-on="
@@ -296,4 +428,10 @@ lbl_count:	.asciz	"JITCHK rtetrace traces="
 lbl_pc_off:	.asciz	"JITCHK rtetrace pc-minus-expected="
 lbl_irqs:	.asciz	"JITCHK stop interrupts="
 lbl_late:	.asciz	"JITCHK stop late-interrupts="
+lbl_fpu_on:	.asciz	"JITCHK jitfpu result-on="
+lbl_fpu_off:	.asciz	"JITCHK jitfpu result-off="
+lbl_fpu_on2:	.asciz	"JITCHK jitfpu result-on-again="
+lbl_fpu_mis:	.asciz	"JITCHK jitfpu mismatches="
+lbl_fpu_boff:	.asciz	"JITCHK jitfpu jitfpu-bit-after-off="
+lbl_fpu_bon:	.asciz	"JITCHK jitfpu jitfpu-bit-after-on="
 	.balign	2

@@ -56,6 +56,15 @@ if $test_arm64_jit; then
 		--firmware emutos-aranym.img --output arm64-jit-results/fpu
 	python3 tests/jit-guest/run.py --arm64-witness --emulator build-jit/src/aranym \
 		--firmware emutos-aranym.img
+	# a JITCacheSize beyond the AArch64 branch range is clamped
+	python3 tests/jit-guest/run.py --arm64-witness --emulator build-jit/src/aranym \
+		--firmware emutos-aranym.img --jit-cache-size 204800 \
+		--expect-jit-log "JITCacheSize 204800 KB is too large"
+	# a host that refuses RWX memory falls back to the interpreter
+	cc -shared -fPIC -o denyrwx.so tests/jit-guest/denyrwx.c
+	python3 tests/jit-guest/run.py --arm64-witness --emulator build-jit/src/aranym \
+		--firmware emutos-aranym.img --jit-preload denyrwx.so \
+		--expect-jit-log "JIT disabled" --expect-interpreted
 	echo "::endgroup::"
 fi
 
