@@ -19,11 +19,13 @@ JOBS=`nproc`
 case `uname -m` in
 	x86_64) CPU_TYPE=x86_64
 		jit_opts="--enable-jit-compiler --enable-jit-fpu"
-		test_arm64_jit=false ;;
+		test_arm64_jit=false
+		test_x86_jit=true ;;
 	# the AArch64 JIT is new: shipped only if its tests pass
 	aarch64) CPU_TYPE=aarch64
 		jit_opts="--enable-jit-compiler --enable-jit-fpu"	# AArch64 JIT by default
-		test_arm64_jit=true ;;
+		test_arm64_jit=true
+		test_x86_jit=false ;;
 	*) echo "unsupported architecture `uname -m`" >&2; exit 1 ;;
 esac
 
@@ -45,6 +47,14 @@ build()
 build build-jit $jit_opts
 build build-mmu --enable-lilo --enable-fullmmu
 build build-std
+
+if $test_x86_jit; then
+	echo "::group::x86 JIT tests"
+	curl -sSfL -o emutos-aranym.img https://aranym.github.io/download/emutos-aranym.img
+	python3 tests/jit-guest/run.py --emulator build-jit/src/aranym \
+		--firmware emutos-aranym.img
+	echo "::endgroup::"
+fi
 
 if $test_arm64_jit; then
 	echo "::group::AArch64 JIT tests"
