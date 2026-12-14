@@ -2183,12 +2183,14 @@ static struct {
 	char bootstrap_path[sizeof(bx_options.bootstrap_path)];
 	char bootdrive;
 } program_options, user_options;
+static bool user_ata_present[BX_MAX_ATA_CHANNEL][2];
+static bool user_scsi_present[DISKS];
 static bool running_program = false;
 
 static bool runProgram(const char *filename)
 {
 	std::string error;
-	std::string image = prepareProgramFloppy(filename, error);
+	std::string image = prepareProgramFloppy(filename, getBootVideoMode(), error);
 	if (error.empty() && image.size() >= sizeof(program_options.floppy_path))
 		error = "the path is too long";
 	if (!error.empty()) {
@@ -2208,6 +2210,18 @@ static bool runProgram(const char *filename)
 	strcpy(bx_options.floppy.path, program_options.floppy_path);
 	strcpy(bx_options.bootstrap_path, program_options.bootstrap_path);
 	bx_options.bootdrive = program_options.bootdrive;
+
+	// TOS prefers booting from a hard disk, so detach them all
+	for (int c = 0; c < BX_MAX_ATA_CHANNEL; c++)
+		for (int d = 0; d < 2; d++) {
+			user_ata_present[c][d] = bx_options.atadevice[c][d].present;
+			if (!bx_options.atadevice[c][d].isCDROM)
+				bx_options.atadevice[c][d].present = false;
+		}
+	for (int d = 0; d < DISKS; d++) {
+		user_scsi_present[d] = bx_options.disks[d].present;
+		bx_options.disks[d].present = false;
+	}
 	running_program = true;
 	return true;
 }
@@ -2226,8 +2240,24 @@ bool saveSettings(const char *fs)
 	if (floppy) strcpy(bx_options.floppy.path, user_options.floppy_path);
 	if (bootstrap) strcpy(bx_options.bootstrap_path, user_options.bootstrap_path);
 	if (bootdrive) bx_options.bootdrive = user_options.bootdrive;
+	bool ata[BX_MAX_ATA_CHANNEL][2], scsi[DISKS];
+	for (int c = 0; c < BX_MAX_ATA_CHANNEL; c++)
+		for (int d = 0; d < 2; d++) {
+			ata[c][d] = bx_options.atadevice[c][d].present;
+			bx_options.atadevice[c][d].present |= user_ata_present[c][d];
+		}
+	for (int d = 0; d < DISKS; d++) {
+		scsi[d] = bx_options.disks[d].present;
+		bx_options.disks[d].present |= user_scsi_present[d];
+	}
 
 	bool ret = writeSettings(fs);
+
+	for (int c = 0; c < BX_MAX_ATA_CHANNEL; c++)
+		for (int d = 0; d < 2; d++)
+			bx_options.atadevice[c][d].present = ata[c][d];
+	for (int d = 0; d < DISKS; d++)
+		bx_options.disks[d].present = scsi[d];
 
 	if (floppy) strcpy(bx_options.floppy.path, program_options.floppy_path);
 	if (bootstrap) strcpy(bx_options.bootstrap_path, program_options.bootstrap_path);

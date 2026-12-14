@@ -380,7 +380,7 @@ static const Node *findFloppyImage(const Node &dir, int &count)
 
 /*
  * Make the desktop start the program, or open a window with the floppy.
- * There are no #E lines, so that the video mode does not change.
+ * EmuTOS keeps the video mode if there is no #E line, TOS 4 does not.
  */
 static void addDesktopFile(Node &root, const char *name, const std::string &inf, uint32 time)
 {
@@ -388,7 +388,7 @@ static void addDesktopFile(Node &root, const char *name, const std::string &inf,
 	root.add(name, false, time)->data.assign(inf.begin(), inf.end());
 }
 
-static void addDesktopFiles(Node &root, const std::string &program, uint32 time)
+static void addDesktopFiles(Node &root, const std::string &program, unsigned video_mode, uint32 time)
 {
 	std::string start;
 	if (!program.empty()) {
@@ -411,13 +411,17 @@ static void addDesktopFiles(Node &root, const std::string &program, uint32 time)
 		"#P 06 FF *.TTP@ @\r\n"
 		"#F 06 FF *.TOS@ @\r\n", time);
 
+	char video[40];
+	snprintf(video, sizeof(video), "#E 18 03 00 06 %02X %02X 00 00 00 00 \r\n", (video_mode >> 8) & 0xff, video_mode & 0xff);
+
 	/* see atari/newdesk.inf */
 	addDesktopFile(root, "NEWDESK.INF", start +
 		"#a000000\r\n"
 		"#b000000\r\n"
 		"#c7770007000600070055200505552220770557075055507703111103\r\n"
 		"#d                                             \r\n"
-		"#K 4F 53 4C 00 46 42 43 57 45 58 00 00 00 00 00 00 00 00 00 00 00 00 00 52 00 00 4D 56 00 00 00 @\r\n"
+		"#K 4F 53 4C 00 46 42 43 57 45 58 00 00 00 00 00 00 00 00 00 00 00 00 00 52 00 00 4D 56 00 00 00 @\r\n" +
+		video +
 		"#Q 41 70 73 70 7D 70 \r\n" +
 		window +
 		"#N FF 04 000 @ *.*@ @ \r\n"
@@ -661,7 +665,7 @@ static std::string writeTempImage(const Bytes &image, std::string &error)
 	return temp_image;
 }
 
-std::string prepareProgramFloppy(const char *filename, std::string &error)
+std::string prepareProgramFloppy(const char *filename, unsigned video_mode, std::string &error)
 {
 	std::string path = filename;
 	std::string name = baseName(path);
@@ -712,7 +716,7 @@ std::string prepareProgramFloppy(const char *filename, std::string &error)
 		return "";
 	}
 
-	addDesktopFiles(root, program, now);
+	addDesktopFiles(root, program, video_mode, now);
 
 	Floppy floppy;
 	if (!floppy.build(root)) {

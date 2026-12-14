@@ -30,10 +30,12 @@
  * Prepare a floppy image for running a file: an Atari executable, a ZIP
  * archive, or a floppy image.
  *
+ * 'video_mode' is the Falcon video mode to run it in.
+ *
  * Returns the path of the image, which is 'filename' itself for a floppy
  * image, or a temporary file that is deleted when ARAnyM exits. Returns an
  * empty string and sets 'error' if it failed.
  */
-std::string prepareProgramFloppy(const char *filename, std::string &error);
+std::string prepareProgramFloppy(const char *filename, unsigned video_mode, std::string &error);
 
 #endif
