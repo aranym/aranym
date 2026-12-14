@@ -39,6 +39,7 @@ void MidiAcia6850::clear_device(uint64_t now, uint8_t control)
     tx_next_=rx_next_=never;tx_origin_=now;
     tx_line_=true;rx_wait_high_=false;
     status_read_=pending_overrun_=dcd_latched_=false;
+    hold_since_=never;
     update_irq();
 }
 
@@ -93,6 +94,11 @@ uint8_t MidiAcia6850::read_data(uint64_t now)
     if (pending_overrun_) {
         status_|=overrun|receive_full;
         pending_overrun_=false;
+    }
+    if (hold_since_!=never && !(status_&receive_full)) {
+        // The held byte from the host starts now.
+        hold_since_=never;
+        if (input_count_ && wire_slot_==0) wire_next_=now_;
     }
     update_irq();
     return result;
@@ -290,6 +296,12 @@ bool MidiAcia6850::queue_receive(uint8_t value, uint64_t start, uint8_t wire_for
 
 void MidiAcia6850::wire_tick()
 {
+    if (wire_slot_==0 && (status_&receive_full) && (control_&3)!=3) {
+        if (hold_since_==never) hold_since_=now_;
+        const uint64_t until=add_time(hold_since_,input_hold_ns);
+        if (now_<until) {wire_next_=until;return;}
+    }
+    hold_since_=never;
     const InputFrame &frame=input_[input_head_];
     const Format f=format(frame.format);
     const uint64_t period=bit_period(frame.format);

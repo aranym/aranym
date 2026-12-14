@@ -47,6 +47,10 @@ private:
     enum class RxPhase { idle, start, active };
     struct InputFrame { uint64_t start; uint8_t value, format, errors; };
     static constexpr size_t input_capacity=1024;
+    /* A byte from the host waits at most this long for the guest to read the
+       one before. The emulated line follows host time, so without the wait a
+       stall of the emulator thread would overrun the receiver. */
+    static constexpr uint64_t input_hold_ns=50000000;
     static Format format(uint8_t control);
     static uint64_t bit_period(uint8_t control);
     static uint64_t add_time(uint64_t value, uint64_t delta);
@@ -75,7 +79,7 @@ private:
     bool first_master_reset_=true, rts_reset_high_=true;
     std::array<InputFrame,input_capacity> input_{};
     size_t input_head_=0, input_count_=0;
-    uint64_t wire_next_=never, queued_end_=0;
+    uint64_t wire_next_=never, queued_end_=0, hold_since_=never;
     uint8_t wire_slot_=0, wire_parity_=0;
     uint64_t input_drops_=0, late_inputs_=0;
 };
