@@ -627,6 +627,11 @@ case "$host_os" in
   *)		OSdarwinReq= ;;
 esac
 
+dnl The memory allocator tests below build src/Unix/vm_alloc.cpp, whose
+dnl sysdeps.h includes headers from src/include (stat_.h)
+vm_tests_save_CPPFLAGS="$CPPFLAGS"
+CPPFLAGS="$CPPFLAGS -I$srcdir/src/include"
+
 dnl Check that vm_allocate(), vm_protect() work
 if [[ "x$have_mach_vm" = "xyes" ]]; then
 
@@ -747,6 +752,8 @@ AC_TRANSLATE_DEFINE(HAVE_MMAP_VM, $have_mmap_vm,
   [Define if your system has a working mmap()-based memory allocator.])
 
 fi dnl HAVE_MMAP_VM
+
+CPPFLAGS="$vm_tests_save_CPPFLAGS"
 
 AH_TEMPLATE(HAVE_WIN32_VM, [Define if your system has a working VirtualAlloc()-based memory allocator.])
 if test "$OS_TYPE" = mingw; then
