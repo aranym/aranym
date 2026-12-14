@@ -141,6 +141,7 @@ std::uint64_t next_device_deadline()
 {
     auto deadline = never;
     if (auto *device = getMFP()) deadline = std::min(deadline, device->next_deadline_ns());
+    if (auto *device = getMIDI()) deadline = std::min(deadline, device->next_deadline_ns());
     if (auto *device = getDSP()) deadline = std::min(deadline, device->next_deadline_ns());
     if (auto *device = getCROSSBAR()) deadline = std::min(deadline, device->next_deadline_ns());
     return deadline;
@@ -152,15 +153,21 @@ void peripheral_clock_service()
     if (servicing)
         return;
     const auto target = source_time_ns();
-    const bool bounded = clock_source == host_time;
+    auto *midi = getMIDI();
+    const bool live_receive = midi && midi->live_portmidi_input();
+    auto *dma = getAUDIODMA();
+    const bool bounded = clock_source == host_time &&
+        (!live_receive || (dma && (dma->playback_active() || dma->recording_active())));
     const auto started_at = bounded ? Clock::now() : Clock::time_point{};
     const auto yield_at = started_at + std::chrono::milliseconds(1);
     const auto initial_time = last_service_time;
+    if (midi) midi->poll_host(live_receive ? target : last_service_time);
     servicing = true;
     for (;;) {
         service_time = std::max(last_service_time, std::min(target, next_device_deadline()));
         if (getCROSSBAR()) getCROSSBAR()->service(service_time);
         if (getMFP()) getMFP()->service(service_time);
+        if (getMIDI()) getMIDI()->service(service_time, false);
         if (getDSP()) getDSP()->service(service_time);
         last_service_time = service_time;
         if (service_time >= target)
@@ -188,6 +195,7 @@ void peripheral_clock_reschedule()
     auto deadline = never;
     deadline = std::min(deadline, system_timer_deadline_ns(now));
     if (auto *device = getMFP()) deadline = std::min(deadline, device->next_deadline_ns());
+    if (auto *device = getMIDI()) deadline = std::min(deadline, device->next_deadline_ns());
     if (auto *device = getDSP()) deadline = std::min(deadline, device->next_deadline_ns());
     if (auto *device = getCROSSBAR()) {
         const auto batch = now + std::min<std::uint64_t>(500000, never - now);

@@ -69,10 +69,23 @@ enum {iMFP = 0, iMMU, iIKBD, iMIDI, iFDC, iRTC, iIDE, iDSP, iBLITTER, iVIDEL,
 	  iITEMS};
 
 BASE_IO *arhw[iITEMS];
+/* The keyboard and MIDI ACIAs share the active-low interrupt line on GPIP 4. */
+static bool acia_irq_sources[2] = {false, false};
+
+void set_acia_irq(bool midi_source, bool asserted)
+{
+	const unsigned source = midi_source ? 1 : 0;
+	if (acia_irq_sources[source] == asserted)
+		return;
+	acia_irq_sources[source] = asserted;
+	if (mfp)
+		mfp->setGPIPbit(0x10, acia_irq_sources[0] || acia_irq_sources[1] ? 0 : 0x10);
+}
 
 void HWInit()
 {
 	peripheral_clock_reset();
+	acia_irq_sources[0] = acia_irq_sources[1] = false;
 	arhw[iMFP] = mfp = new MFP(0xfffa00, 0x30);
 	arhw[iMMU] = mmu = new MMU(0xff8000, 8);
 	arhw[iIKBD] = ikbd = new IKBD(0xfffc00, 4);
@@ -116,6 +129,7 @@ void HWExit()
 void HWReset()
 {
 	peripheral_clock_reset();
+	acia_irq_sources[0] = acia_irq_sources[1] = false;
 	for(int i=0; i<iITEMS; i++) {
 		arhw[i]->reset();
 	}

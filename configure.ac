@@ -103,6 +103,8 @@ AC_ARG_ENABLE(atc,
 
 AC_ARG_ENABLE(realstop,        [AS_HELP_STRING([--enable-realstop],[enable real STOP instruction (default=yes)])], [WANT_REALSTOP=$enableval], [WANT_REALSTOP=yes])
 
+AC_ARG_ENABLE(portmidi, [AS_HELP_STRING([--enable-portmidi],[enable host MIDI ports through PortMidi (default=auto)])], [WANT_PORTMIDI=$enableval], [WANT_PORTMIDI=auto])
+
 AC_ARG_ENABLE(dsp,             [AS_HELP_STRING([--enable-dsp],[enable DSP 56001 (default=yes)])], [WANT_DSP=$enableval], [WANT_DSP=yes])
 
 AC_ARG_ENABLE(dsp-disasm,      [AS_HELP_STRING([--enable-dsp-disasm],[enable DSP 56001 disassembler (default=no)])], [WANT_DSP_DISASM=$enableval], [WANT_DSP_DISASM=no])
@@ -284,6 +286,17 @@ AM_CONDITIONAL([OS_TYPE_mingw], test "$OS_TYPE" = "mingw")
 AM_CONDITIONAL([OS_TYPE_unknown], test "$OS_TYPE" = "unknown")
 AM_CONDITIONAL([ANDROID_OS], test "$ANDROID_OS" = "yes")
 AM_CONDITIONAL([WITH_FINK], test "$WITH_FINK" = "yes")
+dnl Optional host MIDI ports through PortMidi.
+have_portmidi=no
+if test "$WANT_PORTMIDI" != no; then
+    PKG_CHECK_MODULES([PORTMIDI], [portmidi >= 2.0.7], [have_portmidi=yes], [have_portmidi=no])
+fi
+if test "$WANT_PORTMIDI" = yes && test "$have_portmidi" != yes; then
+    AC_MSG_ERROR([PortMidi requested but PortMidi 2.0.7 or newer was not found])
+fi
+if test "$have_portmidi" = yes; then
+    AC_DEFINE([HAVE_PORTMIDI], 1, [Define if PortMidi host MIDI is available])
+fi
 if test "$OS_TYPE" = "unknown"; then
   OS_TYPE=`echo $host_os | sed -e 's/-/_/g' | sed -e 's/\./_/g'`
 fi
@@ -2480,6 +2493,7 @@ fi
 echo "Full MMU support ....................... : $WANT_MMU$ATC_TYPE_MSG"
 echo "Linux /dev/rtc source timer ............ : $WANT_RTCTIMER"
 echo "Real STOP implementation ............... : $WANT_REALSTOP"
+echo "MIDI ports through PortMidi ............ : $have_portmidi"
 echo "DSP 56001 support ...................... : $WANT_DSP"
 echo "DSP 56001 disassembly support .......... : $WANT_DSP_DISASM"
 echo "Debugger ............................... : $USE_DEBUGGER"

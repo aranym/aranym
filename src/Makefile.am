@@ -15,7 +15,7 @@ if SDL_GUI
 AM_CPPFLAGS += -I$(srcdir)/gui-sdl
 endif
 
-CFLAGS_NOWARN = $(DBGSP) $(ARCHFLAGS) $(SDL_CFLAGS) $(ZLIB_CFLAGS) $(DISASM_CFLAGS)
+CFLAGS_NOWARN = $(DBGSP) $(ARCHFLAGS) $(SDL_CFLAGS) $(ZLIB_CFLAGS) $(DISASM_CFLAGS) $(PORTMIDI_CFLAGS)
 AM_CFLAGS = $(CFLAGS_NOWARN) $(WFLAGS)
 AM_CXXFLAGS = $(CFLAGS_NOWARN) $(WFLAGS)
 AM_OBJCFLAGS = $(CFLAGS_NOWARN) $(WFLAGS)
@@ -26,7 +26,7 @@ SUFFIXES = .M
 	$(AM_V_CXX)$(CXX) -x objective-c++ $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o $@ $<
 AM_LDFLAGS = $(ARCHFLAGS)
 
-LIBS = @LIBS@ $(SDL_LIBS) $(JPEG_LIBS) $(ZLIB_LIBS) $(DISASM_LIBS)
+LIBS = @LIBS@ $(SDL_LIBS) $(JPEG_LIBS) $(ZLIB_LIBS) $(DISASM_LIBS) $(PORTMIDI_LIBS)
 
 BEOS_RESOURCES = $(srcdir)/Unix/beos/aranym.rdef
 
@@ -118,6 +118,8 @@ aranym_SOURCES = \
 	mfp_timer.cpp \
 	peripheral_clock.cpp \
 	midi.cpp \
+	midi_acia6850.cpp \
+	host_midi.cpp \
 	midi_file.cpp \
 	mmu.cpp \
 	ndebug.cpp \
@@ -683,3 +685,4 @@ EXTRA_DIST += \
 	$(empty)
 
 EXTRA_DIST += include/peripheral_clock.h include/mfp_timer.h include/dsp_host.h dsp-source.json
+EXTRA_DIST += include/midi_acia6850.h include/host_midi.h
