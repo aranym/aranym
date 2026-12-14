@@ -23,7 +23,16 @@ void jit_abort(const char *format,...) {
     fputc('\n',stderr);abort();
 }
 void aranym_arm64_load_preferences() {
-    currprefs.cachesize=bx_options.jit.jitcachesize;
+    /* Generated code jumps with B, which reaches only +-128 MB, and
+       popallspace shares one mapping with the cache: keep the whole
+       mapping within that range. */
+    const uint32 max_cache_kb=(128*1024*1024-2048 /* POPALLSPACE_SIZE */)/1024;
+    uint32 cache_kb=bx_options.jit.jitcachesize;
+    if(cache_kb>max_cache_kb) {
+        aranym_arm64_log("JITCacheSize %u KB is too large for the AArch64 JIT, using %u KB\n",cache_kb,max_cache_kb);
+        cache_kb=max_cache_kb;
+    }
+    currprefs.cachesize=cache_kb;
     currprefs.comp_constjump=bx_options.jit.jitinline;
     currprefs.comp_hardflush=bx_options.jit.jitlazyflush==0;
     changed_prefs=currprefs;
