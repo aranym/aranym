@@ -11,7 +11,7 @@
     "codegen_arm64.cpp": {
       "upstream_path": "src/jit/arm/codegen_arm64.cpp",
       "upstream_sha256": "43cceef7b912f28d01efe9a5d18fd9cbc9f54a0453246d9be3883592f637b53f",
-      "integrated_sha256": "b072b97684d52019c2f4ff92f9ed4908d85c105acec4d866a693abfe51d36a40"
+      "integrated_sha256": "73cc42711ea0b6210f96ec79b64465b2fb65b3e45cdc4b2a1e888ec05c1589d6"
     },
     "codegen_arm64.h": {
       "upstream_path": "src/jit/arm/codegen_arm64.h",

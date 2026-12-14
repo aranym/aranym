@@ -618,7 +618,12 @@ LOWFUNC(NONE,NONE,2,compemu_raw_endblock_pc_inreg,(RR4 rr_pc, IM32 cycles))
 	}
 	STR_wXi(REG_WORK1, REG_WORK3, 0);
 
-	TBNZ_xii(REG_WORK1, 31, 5); // test sign and branch if set (negative)
+	TBNZ_xii(REG_WORK1, 31, 7); // test sign and branch if set (negative)
+	// Like the x86 JIT, leave compiled code whenever a special flag is set
+	// (trace, STOP, interrupts...), not only when the countdown expires.
+	uintptr spcflags_offs = (uintptr)&regs.spcflags - (uintptr)&regs;
+	LDR_wXi(REG_WORK1, R_REGSTRUCT, spcflags_offs);
+	CBNZ_wi(REG_WORK1, 5); // -> popall_do_nothing
 	UBFIZ_xxii(rr_pc, rr_pc, 0, 16);  // apply TAGMASK
 	uintptr offs = (uintptr)(&regs.cache_tags) - (uintptr)&regs;
 	LDR_xXi(REG_WORK1, R_REGSTRUCT, offs);
@@ -648,7 +653,12 @@ STATIC_INLINE uae_u32* compemu_raw_endblock_pc_isconst(IM32 cycles, IMPTR v)
 	}
 	STR_wXi(REG_WORK1, REG_WORK3, 0);
 
-	TBNZ_xii(REG_WORK1, 31, 2); // test sign and branch if set (negative)
+	TBNZ_xii(REG_WORK1, 31, 4); // test sign and branch if set (negative)
+	// Like the x86 JIT, leave compiled code whenever a special flag is set
+	// (trace, STOP, interrupts...), not only when the countdown expires.
+	uintptr spcflags_offs = (uintptr)&regs.spcflags - (uintptr)&regs;
+	LDR_wXi(REG_WORK1, R_REGSTRUCT, spcflags_offs);
+	CBNZ_wi(REG_WORK1, 2); // -> store pc_p, popall_do_nothing
 	tba = (uae_u32*)get_target();
 	B_i(0); // <target set by caller>
 
