@@ -5397,7 +5397,12 @@ typedef void (*compiled_handler)(void);
 void m68k_do_compile_execute(void)
 {
 	for (;;) {
-		((compiled_handler)(pushall_call_handler))();
+		if (regs.t1 || regs.t0)
+			/* trace mode: one instruction at a time, as the
+			   interpreter does, so the trace comes after it */
+			m68k_do_execute_traced();
+		else
+			((compiled_handler)(pushall_call_handler))();
 		/* Whenever we return from that, we should check spcflags */
 		if (SPCFLAGS_TEST(SPCFLAG_ALL)) {
 			if (m68k_do_specialties ())

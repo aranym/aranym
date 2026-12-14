@@ -1337,11 +1337,11 @@ int m68k_do_specialties(void)
 	return 0;
 }
 
-void m68k_do_execute (void)
+/* execute one instruction in the interpreter */
+static inline void m68k_do_execute_one (void)
 {
     uae_u32 pc;
     uae_u32 opcode;
-    for (;;) {
 	regs.fault_pc = pc = m68k_getpc();
 #ifdef FULL_HISTORY
 #ifdef NEED_TO_DEBUG_BADLY
@@ -1374,13 +1374,28 @@ void m68k_do_execute (void)
 	(*cpufunctbl[opcode])(opcode);
 	cpu_check_ticks();
 	regs.fault_pc = m68k_getpc();
+}
 
+void m68k_do_execute (void)
+{
+    for (;;) {
+	m68k_do_execute_one();
 	if (SPCFLAGS_TEST(SPCFLAG_ALL_BUT_EXEC_RETURN)) {
 		if (m68k_do_specialties())
 			return;
 	}
     }
 }
+
+#ifdef USE_JIT
+/* for the JIT: in trace mode the instructions run one at a time, so that
+   the trace exception comes after the first one, not after a whole
+   translated block */
+void m68k_do_execute_traced (void)
+{
+	m68k_do_execute_one();
+}
+#endif
 
 void m68k_execute (void)
 {

@@ -318,6 +318,7 @@ extern void m68k_execute(void);
 #ifdef USE_JIT
 extern void m68k_compile_execute(void);
 extern void m68k_do_compile_execute(void);
+extern void m68k_do_execute_traced(void);
 #endif
 #ifdef USE_CPU_EMUL_SERVICES
 extern int32 emulated_ticks;
