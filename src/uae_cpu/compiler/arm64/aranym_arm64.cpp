@@ -49,6 +49,11 @@ void *aranym_arm64_code_acquire(size_t size) {
 // Compile the complete pinned engine against the native state and bank ABI.
 #include "compemu_support_arm.cpp"
 
+void aranym_arm64_flush_icache_hard() {
+    // flush_icache_none: the compiler isn't running, there is nothing to drop
+    if(flush_icache!=flush_icache_none) flush_icache_hard(3);
+}
+
 static uae_u64 executed_native_ops=0,executed_guest_ops=0;
 static uae_u32 last_native_guest_pc=0;
 static bool execution_diagnostics() {
