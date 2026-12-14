@@ -1097,21 +1097,16 @@ static void restore_regs(struct M68kRegisters &r)
 	MakeFromSR();
 }
 
-void m68k_emulop(uae_u32 opcode)
+/* Returns false when the EmulOp did not complete: it raised an exception,
+   reset the CPU or quit, and the PC must not be moved past the EMULOP. */
+bool m68k_emulop(uae_u32 opcode)
 {
 	struct M68kRegisters r;
 	save_regs(r);
-	if (EmulOp(opcode, &r))
-		restore_regs(r);
-}
-
-bool m68k_emulop_checked(uae_u32 opcode)
-{
-    M68kRegisters r;
-    save_regs(r);
-    const bool completed=EmulOp(opcode,&r);
-    if(completed) restore_regs(r);
-    return completed;
+	if (!EmulOp(opcode, &r))
+		return false;
+	restore_regs(r);
+	return true;
 }
 
 void m68k_natfeat_id(void)

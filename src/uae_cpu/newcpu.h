@@ -281,7 +281,7 @@ extern int m68k_move2c (int, uae_u32 *);
 extern int m68k_movec2 (int, uae_u32 *);
 extern void m68k_divl (uae_u32, uae_u32, uae_u16, uaecptr);
 extern void m68k_mull (uae_u32, uae_u32, uae_u16);
-extern void m68k_emulop (uae_u32);
+extern bool m68k_emulop (uae_u32);
 extern void m68k_emulop_return (void);
 extern void m68k_natfeat_id(void);
 extern void m68k_natfeat_call(void);
@@ -314,7 +314,6 @@ extern void m68k_record_step(uaecptr, int);
 #endif
 
 extern void m68k_do_execute(void);
-extern bool m68k_emulop_checked(uae_u32 opcode);
 extern void m68k_execute(void);
 #ifdef USE_JIT
 extern void m68k_compile_execute(void);
