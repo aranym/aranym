@@ -292,8 +292,17 @@ aranym_SOURCES += \
 	uae_cpu/compiler/compemu.h \
 	uae_cpu/compiler/flags_arm.h \
 	uae_cpu/compiler/flags_x86.h \
-	uae_cpu/compiler/compemu_support.cpp \
 	$(empty)
+if MODERN040_CORE
+aranym_SOURCES += \
+	uae_cpu/compiler/modern040/compemu_support.cpp \
+	modern040/aranym-adapter.cpp \
+	$(empty)
+aranym_LDADD += $(MODERN040_LIBRARY)
+EXTRA_aranym_DEPENDENCIES = $(MODERN040_LIBRARY)
+else
+aranym_SOURCES += uae_cpu/compiler/compemu_support.cpp
+endif
 libaranym_a_SOURCES += \
 	uae_cpu/compiler/compstbla.cpp \
 	uae_cpu/cpustbl_nf.cpp \
@@ -315,7 +324,11 @@ libaranym_a_SOURCES += \
 	uae_cpu/cpuemu8_nf.cpp \
 	$(empty)
 if USE_JIT_FPU
+if MODERN040_CORE
+aranym_SOURCES += uae_cpu/compiler/modern040/compemu_fpp.cpp
+else
 aranym_SOURCES += uae_cpu/compiler/compemu_fpp.cpp
+endif
 endif
 endif
 endif
@@ -657,6 +670,24 @@ cdromtest: $(srcdir)/cdromtest.cpp $(srcdir)/natfeat/nfcdrom.cpp $(srcdir)/natfe
 	$(AM_V_CC)$(CXX) $(LDFLAGS) $(CXXFLAGS) $(CPPFLAGS) $(DEFS) $(WFLAGS) $(CFLAGS) $(ARCHFLAGS) -o $@ $(srcdir)/cdromtest.cpp $(LIBS)
 
 CLEANFILES = cdromtest$(EXEEXT) m68kdisasm$(EXEEXT) $(BUILT_SOURCES)
+
+# WinUAE-derived 68040 core and x86-64 JIT (--enable-modern040-core)
+EXTRA_DIST += \
+	modern040 \
+	uae_cpu/compiler/modern040/SOURCE.json \
+	uae_cpu/compiler/modern040/codegen_x86.cpp \
+	uae_cpu/compiler/modern040/codegen_x86.h \
+	uae_cpu/compiler/modern040/compemu.h \
+	uae_cpu/compiler/modern040/compemu_fpp.cpp \
+	uae_cpu/compiler/modern040/compemu_fpu_leaf.h \
+	uae_cpu/compiler/modern040/compemu_fpu_numeric.h \
+	uae_cpu/compiler/modern040/compemu_midfunc_x86.cpp \
+	uae_cpu/compiler/modern040/compemu_midfunc_x86.h \
+	uae_cpu/compiler/modern040/compemu_support.cpp \
+	uae_cpu/compiler/modern040/upstream-compemu.cpp \
+	uae_cpu/compiler/modern040/upstream-compstbl.cpp \
+	uae_cpu/compiler/modern040/upstream-comptbl.h \
+	$(empty)
 
 # AArch64 JIT compiler (--enable-arm64-jit)
 EXTRA_DIST += \

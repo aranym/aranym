@@ -47,6 +47,8 @@ extern uae_u32 vram_addr;
 void HWInit(void);
 void HWExit(void);
 void HWReset(void);
+/* is there no hardware register at this address? (no device access) */
+bool HWaccess_unmapped(uaecptr addr);
 
 ARADATA *getARADATA(void);
 MFP *getMFP(void);

@@ -957,7 +957,9 @@ static const int x86_reg_map[] = {
 	if (addr >= 0xff000000)
 		addr &= 0x00ffffff;
 
-	regs.mmu_ssw = ((size & 3) << 5) | (transfer_type == TYPE_STORE ? 0 : MMU_SW_RW);
+	/* with the function code (TM bits) of the access, as the interpreter */
+	regs.mmu_ssw = ((size & 3) << 5) |
+		(transfer_type == TYPE_STORE ? 0 : MMU_SW_RW) | (regs.s ? 5 : 1);
 	if ((addr < 0x00f00000) || (addr > 0x00ffffff))
 		goto buserr;
 
@@ -1781,6 +1783,13 @@ static __attribute_noinline__ void handle_access_fault(CONTEXT_ATYPE CONTEXT_NAM
 		 * triggered by one of the HWget_x/HWput_x calls
 		 * in the handler above
 		 */
+		/*
+		 * The hardware is decoded at its 24-bit alias, but the exception
+		 * frame gets the address the guest used
+		 */
+		if (faultaddr >= 0xff000000 &&
+			regs.mmu_fault_addr >= 0x00f00000 && regs.mmu_fault_addr <= 0x00ffffff)
+			regs.mmu_fault_addr |= faultaddr & 0xff000000;
 		D(bug("Atari bus error %s $%08x (%s)",
 			regs.mmu_ssw & MMU_SW_RW ? "read" : "write",
 			regs.mmu_fault_addr,

@@ -1,0 +1,32 @@
+{
+  "compiler": "m68k-atari-mint-gcc (MiNT 20230719) 4.6.4",
+  "commands": [
+    [
+      "m68k-atari-mint-gcc",
+      "-m68040",
+      "-c",
+      "/build/aranym/tests/fpu-jit/guest/guard-benchmark.S",
+      "-o",
+      "/build/out/guard/guard-benchmark.o"
+    ],
+    [
+      "m68k-atari-mint-gcc",
+      "-m68000",
+      "-msoft-float",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "/build/aranym/tests/fpu-jit/guest/guard-benchmark.c",
+      "/build/out/guard/guard-benchmark.o",
+      "-o",
+      "/build/out/guard/GUARDBEN.PRG"
+    ]
+  ],
+  "source_sha256": {
+    "guest/guard-benchmark.c": "af44b5d5d18d6f3cceb9072c4717dec03dfecb247df8164988bd6637899c5910",
+    "guest/guard-benchmark.S": "4755419478fcfaba86952266f243b28de5076793958c1123253d25bf08e2c024"
+  },
+  "guest_sha256": {
+    "GUARDBEN.PRG": "bdc2b2d4057476305c2d174d28905d4bdd3c44bd99078fbdc05cfea503103859"
+  }
+}
