@@ -47,6 +47,7 @@ extern uae_u32 vram_addr;
 void HWInit(void);
 void HWExit(void);
 void HWReset(void);
+void set_acia_irq(bool midi_source, bool asserted);
 
 ARADATA *getARADATA(void);
 MFP *getMFP(void);

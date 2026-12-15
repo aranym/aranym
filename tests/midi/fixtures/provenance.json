@@ -1,0 +1,11 @@
+{
+  "compiler": "m68k-atari-mint-gcc (MiNT 20230719) 4.6.4",
+  "build_recipe": "tests/midi/build-fixtures.py",
+  "guest_sha256": {
+    "MIDI.PRG": "88d26bfed53895b6ad157f4ec5f014a2a4d658ed32f17df05d92c5df6ef50203"
+  },
+  "source_sha256": {
+    "guest/midi.S": "a55a35e55a69408c520671a884265f02858e8e2f419da035a187e37f996e5a80",
+    "guest/midi.c": "cc8b508a24cc016b05949af6c76f87896f69bbbc27a2620f693f3b57bb1fffce"
+  }
+}
