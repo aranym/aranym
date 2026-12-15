@@ -115,6 +115,8 @@ aranym_SOURCES = \
 	sdl_bmp.cpp \
 	md5.cpp \
 	mfp.cpp \
+	mfp_timer.cpp \
+	peripheral_clock.cpp \
 	midi.cpp \
 	midi_file.cpp \
 	mmu.cpp \
@@ -350,10 +352,7 @@ endif
 endif
 
 if WANT_DSP
-aranym_SOURCES += dsp_core.c dsp_cpu.c
-if WANT_DSP_DISASM
-aranym_SOURCES += dsp_disasm.c
-endif
+aranym_SOURCES += dsp_core.c dsp_cpu.c dsp_disasm.c
 endif
 
 if NFPCI_SUPPORT
@@ -682,3 +681,5 @@ EXTRA_DIST += \
 	uae_cpu/compiler/arm64/native_flags.h \
 	uae_cpu/compiler/arm_fpu.h \
 	$(empty)
+
+EXTRA_DIST += include/peripheral_clock.h include/mfp_timer.h include/dsp_host.h dsp-source.json
