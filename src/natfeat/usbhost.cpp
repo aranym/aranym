@@ -319,7 +319,7 @@ void usbhost_free_usb_devices(void)
 		i++;
 	}
 
-	libusb_free_device_list(devs,0);
+	libusb_free_device_list(devs, 1);
 	memset(&virtual_device, 0, USB_MAX_DEVICE * sizeof(virtual_usbdev_t));
 }
 
