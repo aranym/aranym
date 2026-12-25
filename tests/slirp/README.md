@@ -1,6 +1,6 @@
 # SLIRP networking test
 
-With libslirp 4.9 or newer installed, configure finds it (or use
+With libslirp installed (4.7 or newer, 4.9 on Windows), configure finds it (or use
 `--enable-slirp` to require it) and ARAnyM offers user-mode networking:
 `Type = slirp` in the `[ETH0]` section, or SLIRP in the Network dialog.
 It needs no TAP device, root rights or host network setup. In the guest
@@ -11,6 +11,11 @@ It needs no TAP device, root rights or host network setup. In the guest
 
 or DHCP. `HostIP` and `AtariIP` choose another network; the DNS server is
 always one address above the gateway.
+
+The Atari also reaches the host's own services on 127.0.0.1 at the gateway
+address. Nothing can connect to the Atari unless `Forward` in `[ETH0]` says
+so, for example `Forward = tcp::2323-:23` for `telnet localhost 2323` (see
+doc/config).
 
 `run.py` boots an Atari program (`guest.c`, `entry.S`) through EmuTOS that
 talks to the NatFeat Ethernet interface directly. On both 10.0.2.0/24 and

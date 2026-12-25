@@ -186,15 +186,29 @@ Library =
 # Networking (FreeMiNT with aranym.xif)
 # Range: ETH0-ETH3
 [ETH0]
-# Type: ptp or bridge
+# Type: ptp, bridge or slirp (add " debug" to log every packet)
+#  ptp/bridge: a TAP device on the host (Tunnel), set up by aratapif (ptp)
+#              or by you (bridge); needs root rights once
+#  slirp:      user-mode networking through the host's own sockets (if
+#              ARAnyM is built with libslirp): no TAP device, no root rights.
+#              The Atari gets DHCP, DNS (HostIP + 1) and outgoing TCP/UDP;
+#              it also reaches services on the host's 127.0.0.1 at HostIP.
+#              Defaults: HostIP = 10.0.2.2, AtariIP = 10.0.2.15
 Type = ptp
-# host tunnel device name
+# host tunnel device name (ptp and bridge only)
 Tunnel = tap0
 HostIP = 192.168.0.1
 AtariIP = 192.168.0.2
 Netmask = 255.255.255.0
 # enter your desired MAC Address here in the format "aa:bb:cc:dd:ee:ff"
 MAC =
+# slirp only: host ports forwarded to the Atari, so that the host can
+# connect in, in the syntax of QEMU's hostfwd, separated by spaces or commas:
+#   tcp:[HOSTADDR]:HOSTPORT-[ATARIADDR]:ATARIPORT   (or udp:...)
+# HOSTADDR defaults to 127.0.0.1 (only this computer can connect; 0.0.0.0
+# opens the port to the network), ATARIADDR to AtariIP. For example
+# "tcp::2323-:23" makes "telnet localhost 2323" reach the Atari's telnet server.
+Forward =
 
 
 [LILO]
