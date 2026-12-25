@@ -606,7 +606,7 @@ void BLITTER::Do_Blit(void)
 		op != 5  && /* result is destination */
 		op != 10 && /* result is ~destination */
 		op != 15 && /* result is all ones */
-		(source_addr <= 0x800 || (source_addr >= 0x0e80000 && source_addr < 0x1000000))) {
+		(source_addr <= 0x800 || (source_addr >= ROMBase + ROMSize && source_addr < 0x1000000))) {
 		panicbug("Blitter Source address out of range: $%08x", source_addr);
 		return;
 	}
