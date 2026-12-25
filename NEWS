@@ -1,3 +1,15 @@
+2026/12/25 - version 2.2.1 released
+==========
+
+ This bug fix release repairs the NatFeat networking, broken since 2.0.0.
+
+ * the network stopped working after a while, within seconds under load
+   or after minutes with ping, and only restarting ARAnyM brought it back:
+   ARAnyM could lose the Atari's acknowledgement of a received packet and
+   then wait for it forever. A reset did not help, and ARAnyM could then
+   no longer quit either (#135)
+
+
 2026/12/25 - version 2.2.0 released
 ==========
 
