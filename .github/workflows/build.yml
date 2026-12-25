@@ -106,7 +106,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
-        run: brew install autoconf automake dylibbundler mpfr jpeg-turbo libslirp pkgconf
+        # Intel Macs get few ready-made packages, so Homebrew builds from
+        # source there: don't upgrade what the runner already has (that cost
+        # half an hour), and let the packages built (glib needs Python)
+        # replace files the runner image already has in /usr/local
+        env:
+          HOMEBREW_NO_INSTALL_UPGRADE: 1
+        run: brew install --overwrite autoconf automake dylibbundler mpfr jpeg-turbo libslirp pkgconf
       - name: Build
         run: bash .github/scripts/build-macos.sh
       - uses: actions/upload-artifact@v7
