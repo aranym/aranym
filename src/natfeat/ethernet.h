@@ -39,14 +39,16 @@ public:
 		ssize_t packet_length;
 		uint8 packet[MAX_PACKET_SIZE+2];
 		pthread_t handlingThread;	// Packet reception thread
-		pthread_cond_t intAck;			// Interrupt acknowledge semaphore
-		pthread_mutex_t intLock;
+		pthread_cond_t intAck;			// Interrupt acknowledge signal
+		pthread_mutex_t intLock;		// protects intAcked
+		bool intAcked;				// the Atari has read the packet
 		bool debug;
 
 		Handler(int eth_idx) {
 			ethX = eth_idx;
 			packet_length = 0;
 			handlingThread = 0;
+			intAcked = false;
 			pthread_cond_init(&intAck, NULL);
 			pthread_mutex_init(&intLock, NULL);
 			debug = false;

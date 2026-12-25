@@ -145,8 +145,13 @@ int32 ETHERNETDriver::dispatch(uint32 fncode)
 						return 0;
 					}
 					D(bug("ETH%d: IRQ acknowledged", ethX));
-					// Acknowledge interrupt to reception thread
+					// Acknowledge interrupt to reception thread. The flag
+					// keeps an acknowledgement that comes before the thread
+					// waits for it: a condition variable alone would lose it.
+					pthread_mutex_lock(&handler->intLock);
+					handler->intAcked = true;
 					pthread_cond_signal(&handler->intAck);
+					pthread_mutex_unlock(&handler->intLock);
 					ret = 0;
 				}
 			}
@@ -515,6 +520,7 @@ void ETHERNETDriver::stopThread(Handler *handler)
 		pthread_join(handler->handlingThread, NULL);
 #endif
 		handler->handlingThread = 0;
+		pending_interrupts &= ~(1 << handler->ethX);
 	}
 }
 
@@ -522,6 +528,11 @@ void ETHERNETDriver::stopThread(Handler *handler)
 /*
  *  Packet reception thread
  */
+static void unlockMutex(void *mutex)
+{
+	pthread_mutex_unlock((pthread_mutex_t *)mutex);
+}
+
 void *ETHERNETDriver::receiveFunc(void *arg)
 {
 	Handler *handler = (Handler*)arg;
@@ -548,6 +559,10 @@ void *ETHERNETDriver::receiveFunc(void *arg)
 		
 		/* but needs to be triggered, anyway */
 		pthread_mutex_lock(&handler->intLock);
+		// stopThread() cancels this thread while it waits below: release
+		// the mutex then, else the next thread (after a reset) blocks on it
+		pthread_cleanup_push(unlockMutex, &handler->intLock);
+		handler->intAcked = false;
 		pending_interrupts |= (1 << handler->ethX);
 		// Ethernet runs at interrupt level 3 by default but can be reconfigured
 		switch (bx_options.ethernet[0].intLevel)
@@ -565,9 +580,10 @@ void *ETHERNETDriver::receiveFunc(void *arg)
 		}
 		// Wait for interrupt acknowledge (m68k network driver read interrupt to finish)
 		D(bug("ETH%d: waiting for int acknowledge with pending irq mask %02x", handler->ethX, pending_interrupts));
-		pthread_cond_wait(&handler->intAck, &handler->intLock);
+		while (!handler->intAcked)
+			pthread_cond_wait(&handler->intAck, &handler->intLock);
 		pending_interrupts &= ~(1 << handler->ethX);
-		pthread_mutex_unlock(&handler->intLock);
+		pthread_cleanup_pop(1);	// unlocks the mutex
 		D(bug("ETH%d: int acknowledged, pending irq mask now %02x", handler->ethX, pending_interrupts));
 	}
 
