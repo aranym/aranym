@@ -1079,8 +1079,17 @@ void HostScreen::RestoreAtariMouseCursorPosition(int xpos, int ypos)
 			// then the window edge checks in process_mouse_event() would
 			// see the old position and release the grab again.
 			ARADATA *ara = getARADATA();
-			if (ara->canSetAtariMousePosition())
+			if (ara->canSetAtariMousePosition()) {
 				ara->setAtariMousePosition(xpos, ypos);
+				// The Atari draws the pointer at the new position, and the
+				// AES learns about it, only on a mouse interrupt: move the
+				// pointer by one pixel and back (away from the left edge).
+				// No buttons are down, as the click that grabbed the mouse
+				// is not passed on. Slow packets are never merged.
+				int step = xpos > 0 ? -1 : 1;
+				getIKBD()->SendMouseMotion(step, 0, 0, true);
+				getIKBD()->SendMouseMotion(-step, 0, 0, true);
+			}
 			else
 				getIKBD()->SendMouseMotion(delta_x, delta_y, 0, true);
 		}

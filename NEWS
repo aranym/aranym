@@ -55,6 +55,8 @@
  Other changes:
  --------------
  * TOS no longer waits 10 seconds at boot when there is no IDE drive
+ * after grabbing the mouse, the Atari pointer appears at the host pointer
+   at once, not only when the mouse moves (#128)
  * the blitter copies from the whole 1 MB of ROM, not only from the first
    512 KB, so the EmuTOS logo shows in the desktop info dialog with the
    1 MB EmuTOS image that ARAnyM downloads (#134)
