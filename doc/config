@@ -187,8 +187,14 @@ Library =
 # Range: ETH0-ETH3
 [ETH0]
 # Type: ptp, bridge or slirp (add " debug" to log every packet)
-#  ptp/bridge: a TAP device on the host (Tunnel), set up by aratapif (ptp)
-#              or by you (bridge); needs root rights once
+#  ptp:        a TAP device on the host (Tunnel) with the host's address
+#              (HostIP), which you set up once as root, e.g. on Linux:
+#                sudo ip tuntap add dev tap0 mode tap user $USER
+#                sudo ip addr add 192.168.0.1/24 dev tap0
+#                sudo ip link set tap0 up
+#              (ARAnyM prints these commands when the device is missing)
+#  bridge:     a TAP device you set up as you need, e.g. in a bridge with a
+#              network card, so that the Atari is on your local network
 #  slirp:      user-mode networking through the host's own sockets (if
 #              ARAnyM is built with libslirp): no TAP device, no root rights.
 #              The Atari gets DHCP, DNS (HostIP + 1) and outgoing TCP/UDP;

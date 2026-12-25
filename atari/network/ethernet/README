@@ -9,24 +9,20 @@ Installation and usage
  On host side (linux):
  ---------------------
 
-Make sure the 'aratapif' (ARAnyM TAP IFconfig) binary is installed somewhere
-in your $PATH (/usr/bin or /usr/local/bin) and that it is installed setuid
-root. If it's not use the following commands (run them as root):
+With Type = slirp in the [ETH0] section of the ARAnyM config (the default
+when ARAnyM is built with libslirp) there is nothing to set up: ARAnyM
+uses the host's own network connection, and the Atari gets its address
+by DHCP (or use 10.0.2.15, gateway 10.0.2.2, DNS 10.0.2.3).
 
-linux:~# chown root /usr/bin/aratapif
-linux:~# chmod u+s /usr/bin/aratapif
+With Type = ptp, set up the TAP device once as root, owned by the user
+who runs ARAnyM, and give it the host's address (HostIP):
 
-Another important thing is to load the tuntap device driver (if it isn't
-compiled in the host kernel). I load it with the following command:
+linux:~# ip tuntap add dev tap0 mode tap user joe
+linux:~# ip addr add 192.168.0.1/24 dev tap0
+linux:~# ip link set tap0 up
 
-linux:~# modprobe tun
-
-And before loading this driver please check (and possibly fix) the 
-read/write permissions of the "/dev/net/tun" device:
-
-linux:~# chmod a+rw /net/dev/tun
-
-Otherwise ARAnyM started by regular user could not access this device.
+ARAnyM prints these commands when the device is missing or has no
+address. (It used to run the setuid program 'aratapif' for this.)
 
 More information about TUN/TAP you'll find at http://vtun.sourceforge.net/tun/
 
@@ -39,8 +35,8 @@ script.
 If you wanted to configure the IP addresses or netmask, you could do that
 in the ARAnyM config file.
 
-Then in MiNT-Net you can e.g. ping to 192.168.0.1 (which is the default IP
-of the TAP tunnel's host side).
+Then in MiNT-Net you can e.g. ping to 192.168.0.1 (with ptp, the default IP
+of the TAP tunnel's host side), or reach the internet (with slirp).
 
 How it works
 ------------

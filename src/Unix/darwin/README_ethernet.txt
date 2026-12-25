@@ -13,16 +13,18 @@ unpack the binary version and use the tuntap_installer.
 (If you don't want to use the installer there is a description how
 you can install the drivers manually at the end of this document)
 
-2. Prepare aratapif.sh
-----------------------
-Edit the aratapif.sh and modify the following parameters
-to your requirements.
+Note: this old TunTap driver does not load on current macOS. Use
+Type = slirp instead, which needs no driver and no setup.
 
-FW_INTERFACE : the interface which is your normal MAC network device
-               may be en0 for a wired RJ45 and en1 for a WLAN connection
-NAMESERVER	 : Point this to your normal name server
+2. Configure the TAP device
+---------------------------
+The tap0 interface exists only while ARAnyM has it open, so configure it
+after ARAnyM has started (ARAnyM prints this command):
 
-Copy the file into the directory where your "config" file is located.
+$ sudo ifconfig tap0 192.168.1.8 netmask 255.255.255.0 up
+
+ARAnyM used to run the script aratapif.sh as root for this, which also
+set up NAT for the internet; for that, set up NAT yourself or use slirp.
 
 3. Configuring MacAranym
 ------------------------

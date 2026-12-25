@@ -6,7 +6,6 @@ depend_*
 /Makefile.in
 aclocal.m4
 aranym
-aratapif
 gencomp
 gencpu
 build68k

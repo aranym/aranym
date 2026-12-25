@@ -88,8 +88,6 @@ rm -rf "$BUILDROOT"
 make -C build-std DESTDIR="$BUILDROOT" install-strip
 install -s -m 755 build-mmu/src/aranym "$BUILDROOT$bindir/aranym-mmu"
 install -s -m 755 build-jit/src/aranym "$BUILDROOT$bindir/aranym-jit"
-# aratapif sets up the TAP network interface and needs to be suid root
-chmod 4755 "$BUILDROOT$bindir/aratapif"
 
 ARCHIVE="aranym-`atag linux-$CPU_TYPE`.tar.xz"
 tar -C "$BUILDROOT" --owner=0 --group=0 --numeric-owner -cJf "$OUT/$ARCHIVE" .

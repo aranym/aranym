@@ -148,7 +148,7 @@ DISTCLEANFILES = config.cache config.log config.status config.h version_date.h a
 # previously, the executables where built in the top level
 # directory, and some external build scripts (e.g. rpm) excpect
 # them there. Remove this line once the scripts have been updated
-CLEANFILES = aranym$(EXEEXT) aratapif$(EXEEXT)
+CLEANFILES = aranym$(EXEEXT)
 
 mrproper: distclean
 	rm -f $(top_srcdir)/aclocal.m4 $(builddir)/configure $(top_srcdir)/config.h.in

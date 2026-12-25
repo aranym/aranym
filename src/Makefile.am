@@ -51,9 +51,6 @@ APP_BUNDLE = ARAnyM.app
 
 bin_PROGRAMS = aranym
 noinst_LIBRARIES = libaranym.a
-if NEED_ARATAPIF
-bin_PROGRAMS += aratapif
-endif
 if OS_TYPE_darwin
 bin_SCRIPTS = $(APP_BUNDLE)
 endif
@@ -541,8 +538,6 @@ aranym_rc_x86_64.o: $(srcdir)/Unix/cygwin/aranym.rc
 	$(WINDRES) -o $@ --output-format coff --target pe-x86-64 $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $< 
 
 
-aratapif_SOURCES = Unix/aratapif.c
-
 
 # previously, the executables where built in the top level
 # directory, and some external build scripts (e.g. rpm) excpect
@@ -562,15 +557,6 @@ if OS_TYPE_beos
 		-short "$(APP) $(PACKAGE_VERSION)" \
 		-long "$(APP) $(PACKAGE_VERSION)"
 endif
-	rm -f ../$@
-	cp $@ ../$@
-
-# previously, the executables where built in the top level
-# directory, and some external build scripts (e.g. rpm) excpect
-# them there. Remove this copy once the scripts have been updated
-aratapif$(EXEEXT): $(aratapif_OBJECTS) $(aratapif_DEPENDENCIES) $(EXTRA_aratapif_DEPENDENCIES) 
-	@rm -f $@
-	$(AM_V_CCLD)$(LINK) $(aratapif_OBJECTS) $(aratapif_LDADD) $(LIBS)
 	rm -f ../$@
 	cp $@ ../$@
 
@@ -643,7 +629,6 @@ EXTRA_DIST += \
 	Unix/darwin/aranym2.icns \
 	Unix/darwin/busybee.icns \
 	Unix/darwin/busybee112-glossy.xcf \
-	Unix/darwin/aratapif.sh \
 	$(srcdir)/Unix/darwin/*.lproj \
 	Unix/darwin/Info.plist \
 	Unix/darwin/BUILDING_LEOPARD.txt \

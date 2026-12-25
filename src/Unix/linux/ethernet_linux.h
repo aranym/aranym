@@ -17,6 +17,7 @@ class TunTapEthernetHandler : public ETHERNETDriver::Handler {
 	// the /dev/net/tun driver (TAP)
 	int tapOpenOld(char *dev);
 	int tapOpen(char *dev);
+	void setupHelp(const char *devName);
 
 public:
 	TunTapEthernetHandler(int eth_idx);

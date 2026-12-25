@@ -13,6 +13,11 @@
  * SLIRP is the default network type when ARAnyM is built with libslirp
    (Linux and macOS), so networking works without any setup. Configs
    with a Type in [ETH0] keep it
+ * aratapif is gone: the setuid root program that configured the TAP
+   device for Type = ptp. Set up the TAP device once as root instead
+   (ARAnyM prints the commands when it is missing or has no address).
+   On macOS, aratapif.sh and the request for an administrator password
+   are gone too
  * an Ethernet interrupt the Atari did not acknowledge is raised again
    after a second, instead of stopping the reception
 

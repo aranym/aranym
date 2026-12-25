@@ -8,7 +8,6 @@ obj_x86_64
 Makefile
 aclocal.m4
 aranym
-aratapif
 config.h
 config.h.in
 config.log

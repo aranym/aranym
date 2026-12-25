@@ -1099,11 +1099,9 @@ fi
 AH_TEMPLATE([ETHERNET_SUPPORT], [Define if you want to use ethernet card emulation])
 dnl Ethernet card emulation
 HAVE_ETHERNET=no
-NEED_ARATAPIF=no
 if [[ "x$WANT_ETHERNET" = "xyes" ]]; then
   if [[ "x$ac_cv_tun_tap_support" = "xyes" ]]; then
     AC_DEFINE([ETHERNET_SUPPORT], 1)
-    NEED_ARATAPIF="yes"
     HAVE_ETHERNET="yes"
   elif test "x$OS_TYPE" = "xcygwin" && ( $HAVE_I386 || $HAVE_X86_64 ); then
     AC_DEFINE([ETHERNET_SUPPORT], 1)
@@ -1124,7 +1122,6 @@ if [[ "x$WANT_ETHERNET" = "xyes" ]]; then
     AC_MSG_WARN([Ethernet interface not supported on your system])
   fi
 fi
-AM_CONDITIONAL([NEED_ARATAPIF], test "$NEED_ARATAPIF" = "yes")
 AM_CONDITIONAL([ETHERNET_SUPPORT], test "$HAVE_ETHERNET" = "yes")
 
 

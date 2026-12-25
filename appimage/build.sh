@@ -45,9 +45,6 @@ do
 	
 	patch_usr
 	
-	# no point in making aratapif suid root here: AppImages are
-	# mounted nosuid, so it would not get root privileges anyway
-	
 	get_desktopintegration "$LOWERAPP"
 
 # Go out of AppImage

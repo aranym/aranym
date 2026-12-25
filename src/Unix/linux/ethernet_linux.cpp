@@ -9,12 +9,13 @@
 #include "cpu_emulation.h"
 #include "main.h"
 #include "ethernet_linux.h"
+#include "tools.h"		// safe_strncpy()
 
 #define DEBUG 0
 #include "debug.h"
 
 #include <sys/poll.h>
-#include <sys/wait.h>	// waitpid()
+#include <sys/ioctl.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
@@ -42,8 +43,6 @@
  * Configuration zone begins
  */
 
-static char tap_init[] = "aratapif";
-static char tap_mtu[] = "1500";
 
 /*
  * Configuration zone ends
@@ -60,8 +59,33 @@ TunTapEthernetHandler::~TunTapEthernetHandler()
 	close();
 }
 
+/*
+ * Tell how to set up the TAP device once as root. ARAnyM itself needs no
+ * root rights then (it used to run the setuid program aratapif for it).
+ */
+void TunTapEthernetHandler::setupHelp(const char *devName)
+{
+	const char *user = getenv("USER");
+	in_addr_t mask = inet_addr(bx_options.ethernet[ethX].netmask);
+	int prefix = 0;
+	for (uint32 m = ntohl(mask); m & 0x80000000; m <<= 1)
+		prefix++;
+	panicbug("ETH%d: set up the TAP device once as root, for example:", ethX);
+#ifdef __linux__
+	panicbug("  sudo ip tuntap add dev %s mode tap user %s", devName, user ? user : "YOU");
+	panicbug("  sudo ip addr add %s/%d dev %s", bx_options.ethernet[ethX].ip_host, prefix, devName);
+	panicbug("  sudo ip link set %s up", devName);
+#else
+	(void)user;
+	panicbug("  sudo ifconfig %s %s netmask %s up", devName,
+		bx_options.ethernet[ethX].ip_host, bx_options.ethernet[ethX].netmask);
+#endif
+#ifdef HAVE_SLIRP
+	panicbug("ETH%d: or use Type = slirp, which needs no setup", ethX);
+#endif
+}
+
 bool TunTapEthernetHandler::open() {
-	// int nonblock = 1;
 	char *type = bx_options.ethernet[ethX].type;
 	char *devName = bx_options.ethernet[ethX].tunnel;
 
@@ -83,65 +107,29 @@ bool TunTapEthernetHandler::open() {
 
 	fd = tapOpen( devName );
 	if (fd < 0) {
-		panicbug("ETH%d: NO_NET_DRIVER_WARN '%s': %s", ethX, devName, strerror(errno));
+		panicbug("ETH%d: can't open the TAP device '%s': %s", ethX, devName, strerror(errno));
+		setupHelp(devName);
 		return false;
 	}
 
-	// if 'bridge' mode then we are done
-	if ( strstr(bx_options.ethernet[ethX].type, "bridge") != NULL )
-		return true;
-
-	int pid = fork();
-	if (pid < 0) {
-		panicbug("ETH%d: ERROR: fork() failed. Ethernet disabled!", ethX);
-		close();
-		return false;
-	}
-
-	if (pid == 0) {
-		// the arguments _need_ to be placed into the child process
-		// memory (otherwise this does not work here)
-		char *args[] = {
-			tap_init,
-			bx_options.ethernet[ethX].tunnel,
-			bx_options.ethernet[ethX].ip_host,
-			bx_options.ethernet[ethX].ip_atari,
-			bx_options.ethernet[ethX].netmask,
-			tap_mtu, NULL
-		};
-		int result;
-		result = execvp(tap_init, args);
-		_exit(result);
-	}
-
-	D(bug("ETH%d: waiting for %s at pid %d", ethX, tap_init, pid));
-	int status;
-	waitpid(pid, &status, 0);
-	bool failed = true;
-	if (WIFEXITED(status)) {
-		int err = WEXITSTATUS(status);
-		if (err == 255) {
-			panicbug("ETH%d: ERROR: %s not found. Ethernet disabled!", ethX, tap_init);
+	/*
+	 * bridge: the user set up the TAP device as needed, e.g. in a bridge
+	 * with a network card, perhaps without an address.
+	 * ptp: the host talks to the Atari through the TAP device, so it needs
+	 * the host's address, which the user gives it once (see setupHelp()).
+	 */
+	if (strstr(type, "bridge") == NULL) {
+		int sock = socket(AF_INET, SOCK_DGRAM, 0);
+		struct ifreq ifr;
+		memset(&ifr, 0, sizeof(ifr));
+		safe_strncpy(ifr.ifr_name, devName, sizeof(ifr.ifr_name));
+		if (sock >= 0 && ioctl(sock, SIOCGIFADDR, &ifr) < 0 && errno == EADDRNOTAVAIL) {
+			panicbug("ETH%d: the TAP device '%s' has no address", ethX, devName);
+			setupHelp(devName);
 		}
-		else if (err != 0) {
-			panicbug("ETH%d: ERROR: %s failed (code %d). Ethernet disabled!", ethX, tap_init, err);
-		}
-		else {
-			failed = false;
-			D(bug("ETH%d: %s initialized OK", ethX, tap_init));
-		}
-	} else {
-		panicbug("ETH%d: ERROR: %s could not be started. Ethernet disabled!", ethX, tap_init);
+		if (sock >= 0)
+			::close(sock);
 	}
-
-	// Close /dev/net/tun device if exec failed
-	if (failed) {
-		close();
-		return false;
-	}
-
-	// Set nonblocking I/O
-	//ioctl(fd, FIONBIO, &nonblock);
 
 	return true;
 }

@@ -454,10 +454,6 @@ mkdir -p %{buildroot}/%{_datadir}/aranym
 make install DESTDIR=%{buildroot}
 install -m 755 aranym-mmu %{buildroot}%{_bindir}
 
-# should be 4755 but build fails due to SUID bit set
-#
-install -m 755 aratapif %{buildroot}%{_bindir}
-
 %ifarch %ix86 x86_64 %arm
 install -m 755 aranym-jit %{buildroot}%{_bindir}
 %endif
@@ -552,7 +548,6 @@ install -m 644 contrib/%{name}-mmu.desktop %{buildroot}%{_datadir}/applications/
 %files
 %defattr(-,root,root)
 %{_mandir}/man1/%{name}.1*
-%{_mandir}/man1/aratapif.1*
 %{_datadir}/%{name}
 %{_docdir}/%{name}
 %{_icondir}/32x32/apps/%{name}.png
@@ -565,7 +560,6 @@ install -m 644 contrib/%{name}-mmu.desktop %{buildroot}%{_datadir}/applications/
 %{_icondir}/48x48/apps/%{name}-jit.png
 %{_pixmapdir}/%{name}-jit.png
 %{_datadir}/applications/*%{name}.desktop
-%{_bindir}/aratapif
 %{_bindir}/aranym
 
 
