@@ -42,6 +42,7 @@ uint8 nvram[64]={48,255,21,255,23,255,1,25,3,33,42,14,112,128,
 
 #define NVRAM_SYSTEM_LANGUAGE	20
 #define NVRAM_KEYBOARD_LAYOUT	21
+#define NVRAM_VIDEO_MODE		28
 
 /*
 int byte15th = (colors & 7) | (80:40) << 3 | (VGA : TV) << 4 | (PAL : NTSC) << 5| overscan << 6 | STcompatible << 7);
@@ -74,16 +75,17 @@ void RTC::init()
 
 }
 
-void RTC::patch()
+// apply the video options to the video mode (2 bytes) from NVRAM
+static void patchVideoMode(uint8 *mode)
 {
 	if (bx_options.video.monitor != -1) {
 		if (bx_options.video.monitor == 0)	// VGA
-			nvram[29] |= 0x10;		// the monitor type should be set on a working copy only
+			mode[1] |= 0x10;		// the monitor type should be set on a working copy only
 		else
-			nvram[29] &= ~0x10;
+			mode[1] &= ~0x10;
 	}
 	if (bx_options.video.boot_color_depth != -1) {
-		int res = nvram[29] & 0x07;
+		int res = mode[1] & 0x07;
 		switch(bx_options.video.boot_color_depth) {
 			case 1: res = 0; break;
 			case 2: res = 1; break;
@@ -91,9 +93,30 @@ void RTC::patch()
 			case 8: res = 3; break;
 			case 16: res = 4; break;
 		}
-		nvram[29] &= ~0x07;
-		nvram[29] |= res;		// the booting resolution should be set on a working copy only
+		mode[1] &= ~0x07;
+		mode[1] |= res;		// the booting resolution should be set on a working copy only
 	}
+}
+
+uint16 getBootVideoMode()
+{
+	uint8 mode[2] = { nvram[NVRAM_VIDEO_MODE], nvram[NVRAM_VIDEO_MODE + 1] };
+	char filename[512];
+	getConfFilename(ARANYMNVRAM, filename, sizeof(filename));
+	FILE *f = fopen(filename, "rb");
+	if (f != NULL) {
+		uint8 saved[2];
+		if (fseek(f, NVRAM_VIDEO_MODE - CKS_RANGE_START, SEEK_SET) == 0 && fread(saved, sizeof(saved), 1, f) == 1)
+			memcpy(mode, saved, sizeof(mode));
+		fclose(f);
+	}
+	patchVideoMode(mode);
+	return (mode[0] << 8) | mode[1];
+}
+
+void RTC::patch()
+{
+	patchVideoMode(&nvram[NVRAM_VIDEO_MODE]);
 
 	if (bx_options.tos.cookie_akp != -1) {
 		nvram[NVRAM_SYSTEM_LANGUAGE] = bx_options.tos.cookie_akp & 0xff;

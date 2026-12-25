@@ -126,6 +126,7 @@ aranym_SOURCES = \
 	parameters.cpp \
 	romdiff.cpp \
 	rtc.cpp \
+	run_program.cpp \
 	serial.cpp \
 	scc.cpp \
 	shellparse.cpp \

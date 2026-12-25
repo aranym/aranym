@@ -2,7 +2,22 @@
 ==========
 
  This release fixes problems found in the new AArch64 JIT compiler and a
- few older ones in the CPU emulation and the x86 JIT.
+ few older ones in the CPU emulation and the x86 JIT. ARAnyM can also start
+ an Atari program given on the command line now.
+
+ Running a program:
+ ------------------
+ * "aranym FILE" starts an Atari program (PRG, APP, TOS, TTP, GTP) as soon
+   as EmuTOS or TOS has booted. FILE can also be a ZIP archive with the
+   program and its files (up to about 20 MB unpacked), or a floppy image
+   to boot from. The program runs from drive A:, and what it saves there
+   is lost when ARAnyM exits. The config file is not changed. See
+   "RUNNING A PROGRAM" in aranym(1)
+ * TOS and EmuTOS still boot from a bootable hard disk first: hold
+   Alternate while they boot to skip it, or switch the disk off for this
+   run with --option IDE0:Present:No
+ * ZIP archives need zlib, so configure now looks for it in every build,
+   not only with --enable-lilo or --enable-netbsd
 
  AArch64 JIT:
  ------------

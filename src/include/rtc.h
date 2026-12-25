@@ -111,4 +111,7 @@ private:
 
 extern RTC *rtc;
 
+/* the Falcon video mode used for booting; usable before the hardware is initialized */
+uint16 getBootVideoMode();
+
 #endif /* _RTC_H */

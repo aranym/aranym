@@ -20,6 +20,7 @@ ARAnyM \- Atari Running on Any Machine
 .SH SYNOPSIS
 .B aranym
 .RI [ options ]
+.RI [ file ]
 .br
 .SH DESCRIPTION
 .PP
@@ -27,6 +28,35 @@ ARAnyM \- Atari Running on Any Machine
 .\" \fI<whatever>\fP escape sequences to invode bold face and italics, 
 .\" respectively.
 The main goal of the \fBARAnyM\fP project is to create a virtual machine that would allow everyone to install, use and improve Atari ST/TT/Falcon/clones operating systems and their applications.
+.SH RUNNING A PROGRAM
+If a \fIfile\fP is given, ARAnyM starts it as soon as the operating system
+(EmuTOS or TOS) has booted. It can be:
+.TP
+an Atari program
+(PRG, APP, TOS, TTP or GTP). A resource file (RSC) of the same name next to
+it is available to the program as well.
+.TP
+a ZIP archive
+with the program and its files. The program closest to the top folder of the
+archive is started; if there are more of them, the one named like the archive.
+Otherwise the desktop opens a window with the contents of the archive.
+.TP
+a floppy image
+(ST, IMG or IMA, not compressed), also one inside a ZIP archive. ARAnyM boots
+from it, so it has to start the program itself, like a game disk does.
+.PP
+The program, or the contents of the archive (at most about 20 MB), run from
+drive A:. Files the program saves there are lost when ARAnyM exits, while a
+floppy image given as \fIfile\fP is changed directly. A floppy set with \-a or
+in the configuration file is not available in this run. The configuration
+file is not changed.
+.PP
+TOS and EmuTOS boot from a hard disk if there is a bootable one, and then
+start the AUTO folder programs and the desktop from it instead of the program.
+To skip the hard disk, hold the Alternate key while they boot, or switch the
+disk off for this run:
+.B aranym \-\-option IDE0:Present:No FILE
+(or use another configuration file without hard disks, see \-c).
 .SH OPTIONS
 These programs follow the usual GNU command line syntax, with long
 options starting with two dashes (`-').
@@ -59,6 +89,10 @@ read different configuration file
 .TP
 .B \-s, \-\-save
 save configuration file
+.TP
+.B \-\-option SECTION:KEY:VALUE
+set a value of the configuration file for this run, e.g. IDE0:Present:No
+(\-\-option list shows all the values, \-\-option help their types)
 .TP
 .B \-h, \-\-help
 display this help and exit

@@ -2044,24 +2044,23 @@ fi
 AM_CONDITIONAL([ENABLE_OPENGL], test "$WANT_OPENGL" = yes)
 
 
-dnl Check for zlib
-if [[ "$WANT_LILO" = "yes" -o "$WANT_NETBSD" = "yes" ]]; then
-	have_zlib=no
-	# Search using pkg-config
-	if test "x$PKG_CONFIG" != "x"; then
-		PKG_CHECK_MODULES([ZLIB], [zlib], [have_zlib=yes], [have_zlib=no])
-	fi
+dnl Check for zlib (compressed kernels of the Linux and NetBSD loaders,
+dnl ZIP archives given on the command line)
+have_zlib=no
+# Search using pkg-config
+if test "x$PKG_CONFIG" != "x"; then
+	PKG_CHECK_MODULES([ZLIB], [zlib], [have_zlib=yes], [have_zlib=no])
+fi
 
-	# Fallback to autoconf (helps in Ubuntu 10.04 LTS)
-	if test "$have_zlib" = "no"; then
-		AC_CHECK_LIB(z, gzopen, [have_zlib=yes; ZLIB_LIBS=-lz], [have_zlib=no])
-	fi
+# Fallback to autoconf (helps in Ubuntu 10.04 LTS)
+if test "$have_zlib" = "no"; then
+	AC_CHECK_LIB(z, gzopen, [have_zlib=yes; ZLIB_LIBS=-lz], [have_zlib=no])
+fi
 
-	if test "$have_zlib" = "yes"; then
-		AC_DEFINE([HAVE_LIBZ], 1, [Define if zlib enabled])
-	fi
+if test "$have_zlib" = "yes"; then
+	AC_DEFINE([HAVE_LIBZ], 1, [Define if zlib enabled])
 else
-	have_zlib="not required"
+	AC_MSG_WARN([zlib not found, running programs from ZIP archives disabled])
 fi
 
 dnl Check for libusb-1.0
