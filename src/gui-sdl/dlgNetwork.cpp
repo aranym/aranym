@@ -34,6 +34,7 @@
 static struct {
 	bx_ethernet_options_t config;
 	bool bridge;
+	bool slirp;
 	bool debug;
 	int filter_type;
 } eth[2];
@@ -47,6 +48,7 @@ void DlgNetwork::init_options(int ethX, int type)
 	eth[ethX].config = bx_options.ethernet[ethX];
 	eth[ethX].debug = strstr(eth[ethX].config.type, "debug") != NULL;
 	eth[ethX].bridge = strstr(eth[ethX].config.type, "bridge") != NULL;
+	eth[ethX].slirp = strncmp(eth[ethX].config.type, "slirp", 5) == 0;
 
 	dlg[type + 0].state = 0; /* ETH0_TYP_NONE */
 	dlg[type + 1].state = 0; /* ETH0_TYP_PTP */
@@ -57,10 +59,14 @@ void DlgNetwork::init_options(int ethX, int type)
 		dlg[type + 0].state = SG_SELECTED;
 	else if (eth[ethX].bridge)
 		dlg[type + 3].state = SG_SELECTED;
-	else if (strstr(eth[ethX].config.type, "slirp") != NULL)
+	else if (eth[ethX].slirp)
 		dlg[type + 2].state = SG_SELECTED;
 	else
 		dlg[type + 1].state = SG_SELECTED;
+#ifndef HAVE_SLIRP
+	// built without libslirp: offer no SLIRP (a "slirp" type stays as it is)
+	dlg[type + 2].state |= SG_HIDDEN;
+#endif
 
 	if (strstr(eth[ethX].config.type, "nofilter") != NULL)
 		eth[ethX].filter_type = BRIDGE_FILTER_NONE;
@@ -107,10 +113,16 @@ void DlgNetwork::save_options(int ethX, int type)
 		eth[ethX].config.type[0] = '\0';
 	}
 	else if (dlg[type + 2].state & SG_SELECTED) {
+		if (!eth[ethX].slirp) {
+			// switching to SLIRP: its default network, unless the user
+			// already set addresses for SLIRP
+			safe_strncpy(eth[ethX].config.ip_host, "10.0.2.2", sizeof(eth[ethX].config.ip_host));
+			safe_strncpy(eth[ethX].config.ip_atari, "10.0.2.15", sizeof(eth[ethX].config.ip_atari));
+			safe_strncpy(eth[ethX].config.netmask, "255.255.255.0", sizeof(eth[ethX].config.netmask));
+		}
 		safe_strncpy(eth[ethX].config.type, "slirp", sizeof(eth[ethX].config.type));
-		safe_strncpy(eth[ethX].config.ip_host, "10.0.2.2", sizeof(eth[ethX].config.ip_host));
-		safe_strncpy(eth[ethX].config.ip_atari, "10.0.2.15", sizeof(eth[ethX].config.ip_atari));
-		safe_strncpy(eth[ethX].config.netmask, "255.255.255.0", sizeof(eth[ethX].config.netmask));
+		if (eth[ethX].debug)
+			safe_strncat(eth[ethX].config.type, " debug", sizeof(eth[ethX].config.type));
 	}
 	else {
 		safe_strncpy(eth[ethX].config.type, eth[ethX].bridge ? "bridge" : "ptp", sizeof(eth[ethX].config.type));

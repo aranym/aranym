@@ -420,11 +420,17 @@ bool ETHERNETDriver::init(void)
 
 	for(int i=0; i<MAX_ETH; i++) {
 		Handler *handler;
+		if (strncmp(bx_options.ethernet[i].type, "slirp", 5) == 0) {
 #ifdef HAVE_SLIRP
-		if (strncmp(bx_options.ethernet[i].type, "slirp", 5) == 0)
 			handler = new SlirpEthernetHandler(i);
-		else
+#else
+			// don't let the TAP handler set up the tunnel with SLIRP's addresses
+			panicbug("ETH%d: this ARAnyM is built without SLIRP (libslirp)", i);
+			handlers[i] = NULL;
+			continue;
 #endif
+		}
+		else
 			handler = new ETHERNET_HANDLER_CLASSNAME(i);
 		if ( handler->open() ) {
 			handlers[i] = handler;
