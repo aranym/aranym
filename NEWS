@@ -16,6 +16,8 @@
  * TOS and EmuTOS still boot from a bootable hard disk first: hold
    Alternate while they boot to skip it, or switch the disk off for this
    run with --option IDE0:Present:No
+ * TOS skips its hard disk spin-up delay (NVRAM, 32 seconds by default)
+   and the memory test when running a program
  * ZIP archives need zlib, so configure now looks for it in every build,
    not only with --enable-lilo or --enable-netbsd
 

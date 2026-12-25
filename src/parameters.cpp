@@ -783,6 +783,7 @@ static void preset_tos()
   bx_options.tos.redirect_CON = false;
   bx_options.tos.cookie_mch = 0x00050000; // ARAnyM
   bx_options.tos.cookie_akp = -1;
+  bx_options.tos.no_boot_delay = false;
 }
 
 static void postload_tos()
@@ -2208,6 +2209,9 @@ static bool runProgram(const char *filename)
 	strcpy(bx_options.floppy.path, program_options.floppy_path);
 	strcpy(bx_options.bootstrap_path, program_options.bootstrap_path);
 	bx_options.bootdrive = program_options.bootdrive;
+
+	// don't wait for hard disks that TOS is not going to boot from
+	bx_options.tos.no_boot_delay = true;
 	running_program = true;
 	return true;
 }

@@ -42,6 +42,7 @@ uint8 nvram[64]={48,255,21,255,23,255,1,25,3,33,42,14,112,128,
 
 #define NVRAM_SYSTEM_LANGUAGE	20
 #define NVRAM_KEYBOARD_LAYOUT	21
+#define NVRAM_BOOT_DELAY		24		// seconds TOS waits for hard disks to spin up
 #define NVRAM_VIDEO_MODE		28
 
 /*
@@ -51,6 +52,7 @@ int byte14th = VGA:TV ? line doubling : half screen;
 
 RTC::RTC(memptr addr, uint32 size) : BASE_IO(addr, size)
 {
+	user_boot_delay = -1;
 	init();
 	reset();
 }
@@ -118,6 +120,13 @@ void RTC::patch()
 {
 	patchVideoMode(&nvram[NVRAM_VIDEO_MODE]);
 
+	// also skips the memory test, which TOS runs during the delay
+	if (bx_options.tos.no_boot_delay) {
+		if (user_boot_delay < 0)
+			user_boot_delay = nvram[NVRAM_BOOT_DELAY];
+		nvram[NVRAM_BOOT_DELAY] = 0;
+	}
+
 	if (bx_options.tos.cookie_akp != -1) {
 		nvram[NVRAM_SYSTEM_LANGUAGE] = bx_options.tos.cookie_akp & 0xff;
 		nvram[NVRAM_KEYBOARD_LAYOUT] = (bx_options.tos.cookie_akp >> 8) & 0xff;
@@ -149,9 +158,14 @@ bool RTC::load()
 bool RTC::save()
 {
 	bool ret = false;
+	uint8 fnvram[CKS_RANGE_LEN];
+	memcpy(fnvram, nvram+CKS_RANGE_START, CKS_RANGE_LEN);
+	// keep the user's boot delay, unless it was changed in the meantime
+	if (user_boot_delay >= 0 && fnvram[NVRAM_BOOT_DELAY - CKS_RANGE_START] == 0)
+		fnvram[NVRAM_BOOT_DELAY - CKS_RANGE_START] = user_boot_delay;
 	FILE *f = fopen(nvram_filename, "wb");
 	if (f != NULL) {
-		if (fwrite(nvram+CKS_RANGE_START, 1, CKS_RANGE_LEN, f) == CKS_RANGE_LEN) {
+		if (fwrite(fnvram, 1, CKS_RANGE_LEN, f) == CKS_RANGE_LEN) {
 			ret = true;
 		}
 		fclose(f);

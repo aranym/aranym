@@ -86,6 +86,7 @@ private:
 	uint8 index;
 	char nvram_filename[512];
 	struct tm frozen_time;
+	int user_boot_delay;	// the NVRAM value replaced by patch(), or -1
 	
 public:
 	RTC(memptr, uint32);
