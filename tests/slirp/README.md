@@ -1,6 +1,6 @@
 # SLIRP networking test
 
-With libslirp installed (4.7 or newer, 4.9 on Windows), configure finds it (or use
+With libslirp installed (4.6 or newer, 4.9 on Windows), configure finds it (or use
 `--enable-slirp` to require it) and ARAnyM offers user-mode networking:
 `Type = slirp` in the `[ETH0]` section, or SLIRP in the Network dialog.
 It needs no TAP device, root rights or host network setup. In the guest

@@ -29,7 +29,7 @@ case `uname -m` in
 	*) echo "unsupported architecture `uname -m`" >&2; exit 1 ;;
 esac
 
-common_opts="--prefix=$prefix --enable-addressing=direct --enable-usbhost --enable-nfosmesa"
+common_opts="--prefix=$prefix --enable-addressing=direct --enable-usbhost --enable-nfosmesa --enable-slirp"
 
 NO_CONFIGURE=1 ./autogen.sh
 
@@ -77,6 +77,12 @@ if $test_arm64_jit; then
 		--expect-jit-log "JIT disabled" --expect-interpreted
 	echo "::endgroup::"
 fi
+
+echo "::group::SLIRP networking test"
+test -f emutos-aranym.img || curl -sSfL -o emutos-aranym.img https://aranym.github.io/download/emutos-aranym.img
+python3 tests/slirp/run.py --emulator build-std/src/aranym --firmware emutos-aranym.img \
+	--output slirp-results
+echo "::endgroup::"
 
 rm -rf "$BUILDROOT"
 make -C build-std DESTDIR="$BUILDROOT" install-strip

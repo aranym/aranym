@@ -426,8 +426,9 @@ m4_ifndef([PKG_CHECK_MODULES], [AC_DEFUN([PKG_CHECK_MODULES], [true])])
 
 dnl User-mode networking (no TAP device or root rights needed)
 have_slirp=no
-dnl Windows needs the slirp_os_socket API of 4.9 (a SOCKET does not fit an int)
-slirp_min=4.7
+dnl Windows needs the slirp_os_socket API of 4.9 (a SOCKET does not fit an int);
+dnl elsewhere 4.6 is enough (the version of Ubuntu 22.04, which CI builds on)
+slirp_min=4.6
 if test "$WANT_SLIRP" != no; then
 	case "$host_os" in
 		cygwin*|mingw*)

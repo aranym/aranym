@@ -46,7 +46,7 @@ jobs:
             autoconf automake build-essential pkg-config \
             libsdl2-dev libsdl2-image-dev libjpeg-dev zlib1g-dev \
             libgl1-mesa-dev libglu1-mesa-dev libx11-dev \
-            libusb-1.0-0-dev libudev-dev \
+            libusb-1.0-0-dev libudev-dev libslirp-dev \
             file desktop-file-utils zsync xz-utils
       - name: Build
         run: bash .github/scripts/build-linux.sh
@@ -106,7 +106,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
-        run: brew install autoconf automake dylibbundler mpfr jpeg-turbo
+        run: brew install autoconf automake dylibbundler mpfr jpeg-turbo libslirp pkgconf
       - name: Build
         run: bash .github/scripts/build-macos.sh
       - uses: actions/upload-artifact@v7

@@ -6,7 +6,7 @@
  * user-mode networking with libslirp: Type = slirp in [ETHx], or SLIRP in
    the Network dialog. The Atari gets DHCP, DNS and outgoing TCP/UDP
    through the host's own sockets, with no TAP device, root rights or host
-   network setup (#125, by Rob Mahlert). configure uses libslirp 4.7 or
+   network setup (#125, by Rob Mahlert). configure uses libslirp 4.6 or
    newer (4.9 on Windows) when it finds it
  * Forward in [ETHx] forwards host ports to the Atari with SLIRP, so the
    host can connect in, e.g. Forward = tcp::2323-:23 for telnet
