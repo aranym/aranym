@@ -175,10 +175,18 @@ uintptr fixed_memory_offset = FMEMORY;
 static char config_file[512];
 
 #if !defined(XIF_HOST_IP) && !defined(XIF_ATARI_IP) && !defined(XIF_NETMASK)
-# define XIF_TYPE	"ptp"
-# define XIF_TUNNEL	"tap0"
-# define XIF_HOST_IP	"192.168.0.1"
-# define XIF_ATARI_IP	"192.168.0.2"
+# ifdef HAVE_SLIRP
+// user-mode networking works without any setup or root rights
+#  define XIF_TYPE	"slirp"
+#  define XIF_TUNNEL	""
+#  define XIF_HOST_IP	"10.0.2.2"
+#  define XIF_ATARI_IP	"10.0.2.15"
+# else
+#  define XIF_TYPE	"ptp"
+#  define XIF_TUNNEL	"tap0"
+#  define XIF_HOST_IP	"192.168.0.1"
+#  define XIF_ATARI_IP	"192.168.0.2"
+# endif
 # define XIF_NETMASK	"255.255.255.0"
 # define XIF_MAC_ADDR	"00:41:45:54:48:30"		// just made up from \0AETH0
 #endif

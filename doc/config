@@ -193,12 +193,14 @@ Library =
 #              ARAnyM is built with libslirp): no TAP device, no root rights.
 #              The Atari gets DHCP, DNS (HostIP + 1) and outgoing TCP/UDP;
 #              it also reaches services on the host's 127.0.0.1 at HostIP.
-#              Defaults: HostIP = 10.0.2.2, AtariIP = 10.0.2.15
-Type = ptp
+#              This is the default when ARAnyM is built with libslirp,
+#              otherwise ptp (with Tunnel = tap0, HostIP = 192.168.0.1 and
+#              AtariIP = 192.168.0.2)
+Type = slirp
 # host tunnel device name (ptp and bridge only)
-Tunnel = tap0
-HostIP = 192.168.0.1
-AtariIP = 192.168.0.2
+Tunnel =
+HostIP = 10.0.2.2
+AtariIP = 10.0.2.15
 Netmask = 255.255.255.0
 # enter your desired MAC Address here in the format "aa:bb:cc:dd:ee:ff"
 MAC =

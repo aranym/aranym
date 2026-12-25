@@ -10,6 +10,9 @@
    newer (4.9 on Windows) when it finds it
  * Forward in [ETHx] forwards host ports to the Atari with SLIRP, so the
    host can connect in, e.g. Forward = tcp::2323-:23 for telnet
+ * SLIRP is the default network type when ARAnyM is built with libslirp
+   (Linux and macOS), so networking works without any setup. Configs
+   with a Type in [ETH0] keep it
  * an Ethernet interrupt the Atari did not acknowledge is raised again
    after a second, instead of stopping the reception
 
