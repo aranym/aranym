@@ -54,6 +54,7 @@
 
  Other changes:
  --------------
+ * TOS no longer waits 10 seconds at boot when there is no IDE drive
  * the FPU JIT code for 32-bit ARM, which was never built, is gone
  * CI runs new regression programs on the AArch64 and x86-64 JITs,
    comparing them with the interpreter (tests/jit-guest); on AArch64 also

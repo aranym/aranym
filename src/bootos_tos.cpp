@@ -82,6 +82,12 @@ void TosBootOs::tos_patch(bool cold) ARANYM_THROWS(AranymException)
 	ROMBaseHost[0x00437] = 0x06;	/* XBIOS, DMA8 */
 #endif
 
+	// wait at most 10 ms instead of 5 s for an IDE drive to be ready: an
+	// emulated drive is ready at once, and without one TOS waited 10 s at
+	// boot (move.l #IDERDY,d0 in _iderdy of dmaread.s)
+	ROMBaseHost[0x01F16] = 0x00;
+	ROMBaseHost[0x01F17] = 0x02;	// 2 ticks of _hz_200
+
 	if (FastRAMSize > 0) {
 		int i;
 
