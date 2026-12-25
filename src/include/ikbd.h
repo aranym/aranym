@@ -47,6 +47,8 @@ enum ikbd_packet_t {
 /*--- IKBD class ---*/
 
 class IKBD: public ACIA {
+	void resetInterrupt() override;
+	void resetKeyboard();
 	private:
 		/* IKBD keyboard state */
 

@@ -4970,6 +4970,13 @@ static void compile_block(cpu_history* pc_hist, int blocklen)
 						flush(1);
 						nop();
 						was_comp=0;
+						/*
+						 * flush() does not store a constant PC_P. Store it, or a
+						 * block that ends here continues at the stale regs.pc_p
+						 * and runs the same block again.
+						 */
+						if (isconst(PC_P))
+							compemu_raw_mov_l_mi((uintptr)&regs.pc_p, live.state[PC_P].val);
 					}
 #endif
 #if defined(HAVE_DISASM_NATIVE) && defined(HAVE_DISASM_M68K)

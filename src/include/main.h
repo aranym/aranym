@@ -55,6 +55,7 @@ extern void ExitAll(void);
 extern void RestartAll(bool cold = false);
 
 extern void invoke200HzInterrupt(void);
+extern uint64_t system_timer_deadline_ns(uint64_t now);
 
 #ifdef OS_irix
 extern void setactvdebug();
