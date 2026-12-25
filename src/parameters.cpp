@@ -1096,6 +1096,7 @@ static void presave_arafs()
 	{ "AtariIP", String_Tag, &Eth->ip_atari, sizeof(Eth->ip_atari), 0}, \
 	{ "Netmask", String_Tag, &Eth->netmask, sizeof(Eth->netmask), 0}, \
 	{ "MAC", String_Tag, &Eth->mac_addr, sizeof(Eth->mac_addr), 0}, \
+	{ "Forward", String_Tag, &Eth->forward, sizeof(Eth->forward), 0}, \
 	{ NULL , Error_Tag, NULL, 0, 0 } \
 }
 
@@ -1120,6 +1121,7 @@ static void preset_ethernet()
 	safe_strncpy(ETH(0, ip_atari), XIF_ATARI_IP, sizeof(ETH(0, ip_atari)));
 	safe_strncpy(ETH(0, netmask), XIF_NETMASK, sizeof(ETH(0, netmask)));
 	safe_strncpy(ETH(0, mac_addr), XIF_MAC_ADDR, sizeof(ETH(0, mac_addr)));
+	*ETH(0, forward) = '\0';
 
 	// ETH[1] - ETH[MAX_ETH] are empty by default
 	for(int i=1; i<MAX_ETH; i++) {
@@ -1129,6 +1131,7 @@ static void preset_ethernet()
 		*ETH(i, ip_atari) = '\0';
 		*ETH(i, netmask) = '\0';
 		*ETH(i, mac_addr) = '\0';
+		*ETH(i, forward) = '\0';
 	}
 }
 

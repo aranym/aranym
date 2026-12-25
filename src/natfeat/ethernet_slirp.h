@@ -54,6 +54,7 @@ class SlirpEthernetHandler : public ETHERNETDriver::Handler {
 
 	void enqueue(const uint8 *packet, size_t length);
 	static uint32 parse_ipv4(const char *text, uint32 fallback);
+	void add_forwards(const char *rules, uint32 guest);
 	bool open_wake_socket();
 	void close_wake_socket();
 	void wake();

@@ -16,6 +16,7 @@
 #include "cpu_emulation.h"
 #include "main.h"
 #include "ethernet_slirp.h"
+#include "tools.h"
 #include "debug.h"
 
 #include <utility>
@@ -92,6 +93,48 @@ uint32 SlirpEthernetHandler::parse_ipv4(const char *text, uint32 fallback)
 	if (addr == INADDR_NONE)
 		return fallback;
 	return addr;
+}
+
+/*
+ * Forward host ports to the Atari, in the syntax of QEMU's hostfwd:
+ * "tcp:[HOSTADDR]:HOSTPORT-[ATARIADDR]:ATARIPORT", or udp, several rules
+ * separated by spaces or commas. HOSTADDR defaults to 127.0.0.1, so only
+ * the host itself can connect (0.0.0.0 opens the port to the network),
+ * and ATARIADDR to the Atari's address.
+ */
+void SlirpEthernetHandler::add_forwards(const char *rules, uint32 guest)
+{
+	char copy[sizeof(bx_options.ethernet[0].forward)];
+	safe_strncpy(copy, rules, sizeof(copy));
+	for (char *rule = strtok(copy, " ,"); rule != NULL; rule = strtok(NULL, " ,")) {
+		char proto[4], host_text[16] = "", guest_text[16] = "";
+		unsigned int host_port, guest_port;
+		char end;
+		// tcp:HOST:PORT-GUEST:PORT with either address left empty
+		if (sscanf(rule, "%3[a-z]:%15[0-9.]:%u-%15[0-9.]:%u%c", proto, host_text, &host_port, guest_text, &guest_port, &end) != 5 &&
+			sscanf(rule, "%3[a-z]::%u-%15[0-9.]:%u%c", proto, &host_port, guest_text, &guest_port, &end) != 4 &&
+			sscanf(rule, "%3[a-z]:%15[0-9.]:%u-:%u%c", proto, host_text, &host_port, &guest_port, &end) != 4 &&
+			sscanf(rule, "%3[a-z]::%u-:%u%c", proto, &host_port, &guest_port, &end) != 3)
+		{
+			panicbug("ETH%d: slirp: can't understand the forward rule '%s'", ethX, rule);
+			continue;
+		}
+		bool udp = strcmp(proto, "udp") == 0;
+		if ((!udp && strcmp(proto, "tcp") != 0) || host_port == 0 || host_port > 65535 ||
+			guest_port == 0 || guest_port > 65535)
+		{
+			panicbug("ETH%d: slirp: invalid forward rule '%s'", ethX, rule);
+			continue;
+		}
+		struct in_addr host_addr, guest_addr;
+		host_addr.s_addr = parse_ipv4(host_text, htonl(INADDR_LOOPBACK));
+		guest_addr.s_addr = parse_ipv4(guest_text, guest);
+		if (slirp_add_hostfwd(slirp, udp, host_addr, host_port, guest_addr, guest_port) < 0)
+			panicbug("ETH%d: slirp: can't forward %s port %u (in use?)", ethX, proto, host_port);
+		else
+			bug("ETH%d: slirp: %s %s:%u forwarded to the Atari's port %u", ethX, proto,
+				host_text[0] ? host_text : "127.0.0.1", host_port, guest_port);
+	}
 }
 
 /*
@@ -323,6 +366,7 @@ bool SlirpEthernetHandler::open()
 	}
 
 	bug("ETH%d: SLIRP %s user-mode networking ready", ethX, slirp_version_string());
+	add_forwards(bx_options.ethernet[ethX].forward, vguest);
 	return true;
 }
 

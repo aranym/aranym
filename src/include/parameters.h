@@ -165,6 +165,7 @@ typedef struct {
   char ip_atari[16];
   char netmask[16];
   char mac_addr[18];
+  char forward[256];	// SLIRP: host ports forwarded to the Atari
 } bx_ethernet_options_t;
 
 // Lilo options
