@@ -1,9 +1,10 @@
-2026/12/?? - version 2.1.1 released
+2026/12/25 - version 2.2.0 released
 ==========
 
- This release fixes problems found in the new AArch64 JIT compiler and a
- few older ones in the CPU emulation and the x86 JIT. ARAnyM can also start
- an Atari program given on the command line now.
+ ARAnyM can now start an Atari program, a ZIP archive or a floppy image
+ given on the command line, and TOS boots faster. This release also fixes
+ problems found in the new AArch64 JIT compiler, and older ones in the CPU
+ emulation and the x86 JIT.
 
  Running a program:
  ------------------
@@ -18,8 +19,8 @@
    run with --option IDE0:Present:No
  * TOS skips its hard disk spin-up delay (NVRAM, 32 seconds by default)
    and the memory test when running a program
- * ZIP archives need zlib, so configure now looks for it in every build,
-   not only with --enable-lilo or --enable-netbsd
+ * ZIP archives need zlib (optional), so configure now looks for it in
+   every build, not only with --enable-lilo or --enable-netbsd
 
  AArch64 JIT:
  ------------
@@ -48,6 +49,9 @@
  * x86 JIT: with the trace bit set (after RTE or MOVE to SR), the trace
    exception comes after the first instruction, not after a whole block of
    translated code
+ * x86-64 JIT: about 1 in 130 starts on Linux aborted with "malloc.c:
+   sysmalloc: assertion failed", because the heap could be placed where
+   the Atari memory is mapped
  * x86-64 JIT: no longer crashes at start on hosts where /dev is mounted
    noexec. Since 2023 configure failed its memory allocator tests, so the
    JIT code was mapped from /dev/zero, which can't be executable there
@@ -55,11 +59,23 @@
  Other changes:
  --------------
  * TOS no longer waits 10 seconds at boot when there is no IDE drive
+ * EmuTOS is no longer patched in memory. Images too old to report their
+   Line-A address still boot, but ARAnyM prints a warning and can't follow
+   the Atari mouse position with them. The Shift key check of EmuTOS at
+   boot works again
+ * the mouse leaves the window at the right and bottom edge in low Atari
+   resolutions too (such as the 320x200 desktop of TOS), and the Atari
+   pointer appears where the host pointer enters a centered,
+   pixel-doubled or zoomed screen
  * after grabbing the mouse, the Atari pointer appears at the host pointer
    at once, not only when the mouse moves (#128)
  * the blitter copies from the whole 1 MB of ROM, not only from the first
    512 KB, so the EmuTOS logo shows in the desktop info dialog with the
    1 MB EmuTOS image that ARAnyM downloads (#134)
+ * the opcode $a0ff raises the Line-A exception like the other $Axxx
+   opcodes; an Atari program could crash ARAnyM with it
+ * ARAnyM builds again on 32-bit ARM with glibc 2.43 (#129) and on 32-bit
+   x86 (#130)
  * the FPU JIT code for 32-bit ARM, which was never built, is gone
  * CI runs new regression programs on the AArch64 and x86-64 JITs,
    comparing them with the interpreter (tests/jit-guest); on AArch64 also
