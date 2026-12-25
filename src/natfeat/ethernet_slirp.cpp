@@ -48,10 +48,22 @@ SlirpEthernetHandler::~SlirpEthernetHandler()
 	pthread_mutex_destroy(&slirp_lock);
 }
 
+/*
+ * Both queues are limited, like the buffers of a real network card: when the
+ * Atari or the host side sends faster than the other end takes the frames,
+ * the extra ones are dropped and TCP sends them again.
+ */
+#define QUEUE_MAX	256
+
 void SlirpEthernetHandler::enqueue(const uint8 *packet, size_t length)
 {
-	if (length <= MAX_PACKET_SIZE)
-		packets.emplace_back(packet, packet + length);
+	if (length > MAX_PACKET_SIZE)
+		return;
+	if (packets.size() >= QUEUE_MAX) {
+		D(bug("ETH%d: slirp: queue to the Atari full, frame dropped", ethX));
+		return;
+	}
+	packets.emplace_back(packet, packet + length);
 }
 
 slirp_ssize_t SlirpEthernetHandler::send_packet(const void *packet, size_t length, void *opaque)
@@ -82,18 +94,25 @@ uint32 SlirpEthernetHandler::parse_ipv4(const char *text, uint32 fallback)
 	return addr;
 }
 
+/*
+ * libslirp's timers (TCP retransmission, DHCP leases) need a clock that never
+ * jumps, unlike the time of day, which NTP or the user may set back or forth.
+ */
 int64_t SlirpEthernetHandler::clock_get_ns(void *opaque)
 {
-#ifdef OS_darwin
-	struct timespec tv;
 	(void)opaque;
+#if defined(OS_mingw)
+	static LARGE_INTEGER frequency;
+	LARGE_INTEGER counter;
+	if (frequency.QuadPart == 0)
+		QueryPerformanceFrequency(&frequency);
+	QueryPerformanceCounter(&counter);
+	return (int64_t)(counter.QuadPart / frequency.QuadPart) * 1000000000LL +
+		(int64_t)(counter.QuadPart % frequency.QuadPart) * 1000000000LL / frequency.QuadPart;
+#else
+	struct timespec tv;
 	clock_gettime(CLOCK_MONOTONIC, &tv);
 	return (int64_t)tv.tv_sec * 1000000000LL + tv.tv_nsec;
-#else
-	struct timeval tv;
-	(void)opaque;
-	gettimeofday(&tv, NULL);
-	return (int64_t)tv.tv_sec * 1000000000LL + (int64_t)tv.tv_usec * 1000LL;
 #endif
 }
 
@@ -469,6 +488,11 @@ int SlirpEthernetHandler::send(const uint8 *buffer, int length)
 	 * retaining immediate delivery of the empty-to-nonempty transition.
 	 */
 	const bool need_wake = guest_packets.empty();
+	if (guest_packets.size() >= QUEUE_MAX) {
+		pthread_mutex_unlock(&slirp_lock);
+		D(bug("ETH%d: slirp: queue from the Atari full, frame dropped", ethX));
+		return length;
+	}
 	guest_packets.emplace_back(buffer, buffer + length);
 	pthread_mutex_unlock(&slirp_lock);
 	if (need_wake)
