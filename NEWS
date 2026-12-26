@@ -10,9 +10,10 @@
    newer (4.9 on Windows) when it finds it
  * Forward in [ETHx] forwards host ports to the Atari with SLIRP, so the
    host can connect in, e.g. Forward = tcp::2323-:23 for telnet
- * SLIRP is the default network type when ARAnyM is built with libslirp
-   (Linux and macOS), so networking works without any setup. Configs
-   with a Type in [ETH0] keep it
+ * SLIRP is the default network type when ARAnyM is built with libslirp,
+   as the Linux, macOS and Windows builds are, so networking works without
+   any setup. Configs with a Type in [ETH0] keep it. The Windows build
+   ships libslirp with a fix that gets the DNS server from Windows
  * aratapif is gone: the setuid root program that configured the TAP
    device for Type = ptp. Set up the TAP device once as root instead
    (ARAnyM prints the commands when it is missing or has no address).
