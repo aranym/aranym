@@ -39,6 +39,7 @@
 #include "videl_zoom.h"
 #include "joypads.h"
 #include "scc.h"
+#include "peripheral_clock.h"
 
 #define DEBUG 0
 #include "debug.h"
@@ -71,6 +72,7 @@ BASE_IO *arhw[iITEMS];
 
 void HWInit()
 {
+	peripheral_clock_reset();
 	arhw[iMFP] = mfp = new MFP(0xfffa00, 0x30);
 	arhw[iMMU] = mmu = new MMU(0xff8000, 8);
 	arhw[iIKBD] = ikbd = new IKBD(0xfffc00, 4);
@@ -113,6 +115,7 @@ void HWExit()
 
 void HWReset()
 {
+	peripheral_clock_reset();
 	for(int i=0; i<iITEMS; i++) {
 		arhw[i]->reset();
 	}
@@ -145,7 +148,11 @@ uae_u32 HWget_l (uaecptr addr) {
 	D(bug("HWget_l %x <- %s at %08x", addr, debug_print_IO(addr), showPC()));
 	BASE_IO *ptr = getModule(addr);
 	if (ptr != NULL) {
-		return ptr->handleReadL(addr);
+		if (ptr != dsp) peripheral_clock_service();
+		const auto value = ptr->handleReadL(addr);
+		if (ptr == dsp) peripheral_clock_reschedule();
+		else peripheral_clock_service();
+		return value;
 	}
 	BUS_ERROR(addr);
 }
@@ -154,7 +161,11 @@ uae_u16 HWget_w (uaecptr addr) {
 	D(bug("HWget_w %x <- %s at %08x", addr, debug_print_IO(addr), showPC()));
 	BASE_IO *ptr = getModule(addr);
 	if (ptr != NULL) {
-		return ptr->handleReadW(addr);
+		if (ptr != dsp) peripheral_clock_service();
+		const auto value = ptr->handleReadW(addr);
+		if (ptr == dsp) peripheral_clock_reschedule();
+		else peripheral_clock_service();
+		return value;
 	}
 	BUS_ERROR(addr);
 }
@@ -163,7 +174,11 @@ uae_u8 HWget_b (uaecptr addr) {
 	D(bug("HWget_b %x <- %s at %08x", addr, debug_print_IO(addr), showPC()));
 	BASE_IO *ptr = getModule(addr);
 	if (ptr != NULL) {
-		return ptr->handleRead(addr);
+		if (ptr != dsp) peripheral_clock_service();
+		const auto value = ptr->handleRead(addr);
+		if (ptr == dsp) peripheral_clock_reschedule();
+		else peripheral_clock_service();
+		return value;
 	}
 	BUS_ERROR(addr);
 }
@@ -172,7 +187,10 @@ void HWput_l (uaecptr addr, uae_u32 value) {
 	D(bug("HWput_l %x,%d ($%08x) -> %s at %08x", addr, value, value, debug_print_IO(addr), showPC()));
 	BASE_IO *ptr = getModule(addr);
 	if (ptr != NULL) {
+		if (ptr != dsp) peripheral_clock_service();
 		ptr->handleWriteL(addr, value);
+		if (ptr == dsp) peripheral_clock_reschedule();
+		else peripheral_clock_service();
 		return;
 	}
 	BUS_ERROR(addr);
@@ -182,7 +200,10 @@ void HWput_w (uaecptr addr, uae_u16 value) {
 	D(bug("HWput_w %x,%d ($%04x) -> %s at %08x", addr, value, value, debug_print_IO(addr), showPC()));
 	BASE_IO *ptr = getModule(addr);
 	if (ptr != NULL) {
+		if (ptr != dsp) peripheral_clock_service();
 		ptr->handleWriteW(addr, value);
+		if (ptr == dsp) peripheral_clock_reschedule();
+		else peripheral_clock_service();
 		return;
 	}
 	BUS_ERROR(addr);
@@ -192,7 +213,10 @@ void HWput_b (uaecptr addr, uae_u8 value) {
 	D(bug("HWput_b %x,%u ($%02x) -> %s at %08x", addr, value, value, debug_print_IO(addr), showPC()));
 	BASE_IO *ptr = getModule(addr);
 	if (ptr != NULL) {
+		if (ptr != dsp) peripheral_clock_service();
 		ptr->handleWrite(addr, value);
+		if (ptr == dsp) peripheral_clock_reschedule();
+		else peripheral_clock_service();
 		return;
 	}
 	BUS_ERROR(addr);
