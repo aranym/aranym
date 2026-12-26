@@ -1,0 +1,71 @@
+libslirp: get the DNS servers from Cygwin's resolver
+
+Built for Cygwin, libslirp takes its POSIX branch, which reads the DNS
+servers from /etc/resolv.conf. A Cygwin installation normally has none:
+Cygwin's resolver takes the servers from the Windows network settings.
+Without the file, the guest's queries to the virtual DNS server fail.
+Ask the resolver instead (res_ninit), which follows the current Windows
+settings; get_dns_addr() caches the answer for a second, as on Windows.
+Cygwin's resolver lists IPv4 servers only.
+
+Applied by .github/scripts/build-windows.sh to libslirp 4.9.9.
+
+diff --git a/src/slirp.c b/src/slirp.c
+index 9b7526a..2421522 100644
+--- a/src/slirp.c
++++ b/src/slirp.c
+@@ -383,6 +383,54 @@ int get_dns6_addr(struct in6_addr *pdns6_addr, uint16_t *pdns6_port,
+                                   scope_id, &dns6_scope_id, &dns6_addr_time);
+ }
+ 
++#elif defined(__CYGWIN__)
++
++/*
++ * Cygwin normally has no /etc/resolv.conf: its resolver takes the DNS
++ * servers from the Windows network settings instead. Ask it for them.
++ */
++#include <resolv.h>
++
++int get_dns_addr(struct in_addr *pdns_addr, uint16_t *pdns_port)
++{
++    struct __res_state state;
++    int found = 0;
++
++    if (dns_addr.s_addr != 0 && (curtime - dns_addr_time) < TIMEOUT_DEFAULT) {
++        *pdns_addr = dns_addr;
++        *pdns_port = dns_port;
++        return 0;
++    }
++
++    memset(&state, 0, sizeof(state));
++    if (res_ninit(&state) != 0) {
++        return -1;
++    }
++    DEBUG_MISC("IP address of your DNS(s):");
++    for (int i = 0; i < state.nscount && i < MAXNS; i++) {
++        const struct sockaddr_in *sin = &state.nsaddr_list[i];
++        if (sin->sin_family != AF_INET || sin->sin_addr.s_addr == INADDR_ANY) {
++            continue;
++        }
++        if (!found++) {
++            *pdns_addr = dns_addr = sin->sin_addr;
++            *pdns_port = dns_port = sin->sin_port ? sin->sin_port : htons(53);
++            dns_addr_time = curtime;
++        }
++        DEBUG_MISC("  %s", inet_ntoa(sin->sin_addr));
++    }
++    res_nclose(&state);
++    return found ? 0 : -1;
++}
++
++/* Cygwin's resolver lists IPv4 servers only */
++int get_dns6_addr(struct in6_addr *pdns6_addr, uint16_t *pdns6_port,
++                  uint32_t *scope_id)
++{
++    (void)dns6_addr, (void)dns6_port, (void)dns6_scope_id, (void)dns6_addr_time;
++    return -1;
++}
++
+ #else // !defined(_WIN32) && !defined(__APPLE__)
+ 
+ #if defined(__HAIKU__)
