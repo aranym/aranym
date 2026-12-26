@@ -759,8 +759,8 @@ struct Config_Tag jit_conf[]={
 static void preset_jit()
 {
 	bx_options.jit.jit = true;
-#ifdef ARANYM_ARM_FPU_JIT
-	/* the AArch64 FPU JIT is opt-in */
+#if defined(ARANYM_ARM_FPU_JIT) || defined(MODERN040_FPU_JIT)
+	/* the AArch64 FPU JIT and the one of the modern040 core are opt-in */
 	bx_options.jit.jitfpu = false;
 #else
 	bx_options.jit.jitfpu = true;
@@ -773,6 +773,12 @@ static void preset_jit()
 
 static void postload_jit()
 {
+#ifdef MODERN040_CORE
+	/* the modern040 core is tested with these settings only */
+	bx_options.jit.jitlazyflush = 0;
+	bx_options.jit.jitinline = false;
+	bx_options.jit.jit_update_pc = true;
+#endif
 }
 
 static void presave_jit()
