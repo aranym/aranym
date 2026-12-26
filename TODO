@@ -2,12 +2,10 @@ Things to do eventually
 -----------------------
 
 Fix bugs:
-- "-d" cmdline option doesn't work (doesn't win over config file settings)
 - [ETHx] update with DNS IP address (requires FreeMiNT update)
-- don't store empty config entries (ETH2,3,4; DISK2,3,4,5,6,7; HOSFSA-Z, ..)
+- don't store empty config entries (HOSTFS A-Z, CDROMS A-Z)
 
 TODO in keyboard support:
-- loadable keyboard layout (similar to hatari)
 - editable keyboard layout (need WYSIWYG - impossible in 320x200)
 
 TODO in TOS patches and utilities:
@@ -20,8 +18,6 @@ Some hot ideas (before they get forgotten)
 
 Note that the name before a TODO item doesn't mean the item is assigned to
 that particular programmer but rather who is author of the idea :-)
-
-- Petr: make.sh magic: "nfeth-config.c" build by ./make.sh of the xif.
 
 - Petr: write some doc about bridging the tuntap - perhaps the following
        URL could help?
@@ -39,8 +35,7 @@ that particular programmer but rather who is author of the idea :-)
 
 - Milan: --with-opengl-prefix
 
-- STanda: hostfs.cpp: enable debug and implement all NOT IMPLEMENTED needed
-         methods.
+- STanda: hostfs.cpp: implement fs_chown, the last NOT IMPLEMENTED method.
 
 - patrice: rework dsp thread synchronization. It seems it may hang sometimes.
 

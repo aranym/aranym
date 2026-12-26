@@ -1,4 +1,4 @@
-????/??/?? - version 2.3.0 released
+2026/12/26 - version 2.3.0 released
 ==========
 
  Networking:
@@ -26,6 +26,9 @@
  --------------
  * ARAnyM no longer crashes when a program writes more than 8 MB at once
    to a disk (IDE or [PARTITION]), e.g. when copying a big file (#136)
+ * USB host: refreshing the device list in the USB dialog, and quitting,
+   release and close each USB device correctly and no longer leak the
+   host's device list (by David Gálvez)
 
 
 2026/12/25 - version 2.2.1 released

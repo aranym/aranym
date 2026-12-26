@@ -1,7 +1,11 @@
-aranym.xif
-==========
+nfeth.xif
+=========
 
-The MiNT-Net xif driver for the ARAnyM ethernet interface.
+The MiNT-Net xif driver for the ARAnyM ethernet interface (it used to be
+called aranym.xif). Its source is part of FreeMiNT, in
+sys/sockets/xif/nfeth (https://github.com/freemint/freemint), and
+FreeMiNT ships it. This folder has nfeth-config, a tool that reads the
+network settings from ARAnyM, and eth0-config.sh, which uses it.
 
 Installation and usage
 ----------------------
@@ -24,16 +28,17 @@ linux:~# ip link set tap0 up
 ARAnyM prints these commands when the device is missing or has no
 address. (It used to run the setuid program 'aratapif' for this.)
 
-More information about TUN/TAP you'll find at http://vtun.sourceforge.net/tun/
+More information about TUN/TAP: https://docs.kernel.org/networking/tuntap.html
 
  On Atari side:
  --------------
 
-Install MiNT-Net and copy the aranym.xif into your mint folder.
-Then configure the eth0 interface, best by calling the 'eth0-config.sh'
-script.
-If you wanted to configure the IP addresses or netmask, you could do that
-in the ARAnyM config file.
+Install FreeMiNT with its network stack and copy nfeth.xif into your
+mint folder. Then configure the eth0 interface, best by calling the
+'eth0-config.sh' script, which takes the addresses (AtariIP, HostIP as
+the gateway, Netmask) from the [ETH0] section of the ARAnyM config file.
+With slirp, a DHCP client in the Atari can get them instead, and the DNS
+server is one address above HostIP (10.0.2.3 by default).
 
 Then in MiNT-Net you can e.g. ping to 192.168.0.1 (with ptp, the default IP
 of the TAP tunnel's host side), or reach the internet (with slirp).
@@ -41,29 +46,36 @@ of the TAP tunnel's host side), or reach the internet (with slirp).
 How it works
 ------------
 
-The ARAnyM establishes the TAP interface (using tuntap driver).
-tuntap linux driver: /usr/src/linux/Documentation/networking/tuntap.txt
-Some related info can be found at the following URLs:
-	VTUN (virtual tunnel)
-		http://vtun.sourceforge.net/tun
-	Hercules (s390 emulator)
-		http://www.conmicro.cx/hercules/
+The Atari side driver passes ethernet frames to ARAnyM through NatFeats,
+and ARAnyM passes them on, depending on Type in the [ETHx] section:
+
+ * slirp: libslirp (https://gitlab.freedesktop.org/slirp/libslirp)
+   emulates a small network inside ARAnyM, with a router at HostIP, a DNS
+   server one address above it and a DHCP server. The Atari's connections
+   become ordinary sockets of ARAnyM on the host, so they need no root
+   rights, and the host's own network settings and firewall apply.
+   Connections from the host into the Atari need a Forward rule, e.g.
+   Forward = tcp::2323-:23 lets 'telnet localhost 2323' reach the Atari.
+ * ptp and bridge: a TAP device on the host (the Linux tuntap driver, see
+   https://docs.kernel.org/networking/tuntap.html). With ptp the host
+   talks to the Atari through it; with bridge it is put into a bridge with
+   a network card (see tools/arabridge), so the Atari is on that network.
 
 
 Compilation
 -----------
- aranym.xif:
- * you need the source tree of FreeMiNT 1.16 (use
-   CVS head branch) and if compiling on host, don't forget to edit
-   freemint's CONFIGVARS and enable the CROSS=yes there. Point the
-   FREEMINT_SRC_HOME environment variable to its home (the
-   COPYING.MiNT file is there).
- * use make.sh to compile
- * the binaries are placed into the bin subfolder
+ nfeth.xif:
+ * it is built with FreeMiNT (sys/sockets/xif/nfeth): see FreeMiNT's own
+   build instructions; there is nothing to build here
 
  nfeth-config:
- * regular MiNT setup is able to compile it with simple 'make nfeth-config'
+ * 'make' in the nfeth-config folder, with the m68k-atari-mint-gcc cross
+   compiler (or in MiNT itself, with gcc instead)
 
  ARAnyM itself:
- * run configure with --enable-ethernet
+ * ethernet emulation is built by default (--disable-ethernet turns it off)
+ * SLIRP is built when configure finds libslirp 4.6 or newer (4.9 on
+   Windows), e.g. the libslirp-dev package on Debian and Ubuntu;
+   --enable-slirp makes configure fail without it, --disable-slirp turns
+   it off
 

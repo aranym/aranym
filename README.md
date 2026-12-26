@@ -6,7 +6,7 @@ Latest release: [latest release](https://github.com/aranym/aranym/releases/lates
 <a alt="Get it from the Snap Store" href="https://snapcraft.io/aranym"><img alt="Get it from the Snap Store" src="https://snapcraft.io/static/images/badges/en/snap-store-black.svg" width="100"></a>
 
       ARAnyM (Atari Running on Any Machine)
-      version 2.2.1 released on 2026/12/25
+      version 2.3.0 released on 2026/12/26
 
 
 # What is this?
@@ -35,7 +35,10 @@ where TOS/GEM applications could continue to live forever.
    - MIDI, parallel and serial ports connected to host files, programs
      or devices
    - direct access to host file system via BetaDOS and MiNT xfs drivers
-   - networking using ethernet emulation with a driver for MiNT-Net
+   - networking using ethernet emulation with a driver for MiNT-Net:
+     user-mode networking (SLIRP) that works without any setup or root
+     rights, with host ports forwarded to the Atari on request, or a TAP
+     device on the host for a routed or bridged network
    - TOS 4.04, EmuTOS, MagiC or Linux-m68k as the boot operating system;
      EmuTOS is downloaded automatically if no operating system is found
    - runs with FreeMiNT, MagiC, and any other operating system that runs

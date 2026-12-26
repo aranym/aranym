@@ -11,6 +11,16 @@
 \pard\tx565\tx1133\tx1700\tx2266\tx2832\tx3401\tx3967\tx4535\tx5102\tx5669\tx6235\tx6802
 
 \b0 \cf0 \
+Note: the ARAnyM releases are built without BPF, and their ethernet type is 
+\f1 slirp
+\f0  by default: user-mode networking that gives the Atari access to the internet without any setup, driver or administrator password (see 
+\f1 Type
+\f0  and 
+\f1 Forward
+\f0  in the 
+\f1 [ETH0]
+\f0  section of doc/config). The rest of this document is about builds with BPF only.\
+\
 If MacAranym was compiled using the option 
 \f1 --enable-bpf-ethernet
 \f0 , it uses the Mac OS X built-in Berkley Packet Filter to enable ethernet access from within the emulated environment. Therefore you won't need to install any other additional drivers for using ethernet in MacAranym. \
