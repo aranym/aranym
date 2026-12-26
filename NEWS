@@ -22,6 +22,11 @@
  * an Ethernet interrupt the Atari did not acknowledge is raised again
    after a second, instead of stopping the reception
 
+ Other changes:
+ --------------
+ * ARAnyM no longer crashes when a program writes more than 8 MB at once
+   to a disk (IDE or [PARTITION]), e.g. when copying a big file (#136)
+
 
 2026/12/25 - version 2.2.1 released
 ==========

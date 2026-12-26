@@ -282,26 +282,42 @@ int32 XHDIDriver::XHReadWrite(uint16 major, uint16 minor,
 	memptr bytes = count * XHDI_BLOCK_SIZE;
 	if (writing)
 	{
-#ifdef USE_SSE_BYTESWAP
-		__attribute__((__aligned__(16))
-#endif
-		uint8 tempbuf[bytes];
-
 		memptr src_end = buf + bytes - 1;
 		if (! ValidAtariAddr(buf, false, 1))
 			BUS_ERROR(buf);
 		if (! ValidAtariAddr(src_end, false, 1))
 			BUS_ERROR(src_end);
 		uint8 *src = Atari2HostAddr(buf);
-		if (! disk->byteswap)
+		if (disk->byteswap)
 		{
-			memcpy(tempbuf, src, bytes);
-			byteSwapBuf(tempbuf, bytes);
-			src = tempbuf;
+			if (fwrite(src, bytes, 1, f) != 1) {
+				panicbug("nfXHDI: Error writing to device %u.%u (record=%d)", major, minor, recno);
+				return TOS_EWRITF;
+			}
 		}
-		if (fwrite(src, bytes, 1, f) != 1) {
-			panicbug("nfXHDI: Error writing to device %u.%u (record=%d)", major, minor, recno);
-			return TOS_EWRITF;
+		else
+		{
+			/*
+			 * Swap a copy piece by piece: a write can be up to 32767
+			 * sectors (16 MB), too big for a copy on the stack (#136)
+			 */
+#ifdef USE_SSE_BYTESWAP
+			__attribute__((__aligned__(16)))
+#endif
+			uint8 tempbuf[64 * 1024];
+
+			for (memptr done = 0; done < bytes; ) {
+				memptr now = bytes - done;
+				if (now > sizeof(tempbuf))
+					now = sizeof(tempbuf);
+				memcpy(tempbuf, src + done, now);
+				byteSwapBuf(tempbuf, now);
+				if (fwrite(tempbuf, now, 1, f) != 1) {
+					panicbug("nfXHDI: Error writing to device %u.%u (record=%d)", major, minor, recno);
+					return TOS_EWRITF;
+				}
+				done += now;
+			}
 		}
 	} else {
 		memptr dst_end = buf + bytes - 1;
