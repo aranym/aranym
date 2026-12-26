@@ -34,7 +34,20 @@ if test -f "$CACHE"; then
 fi
 
 ls "$CELLAR" > kegs-before.txt
-brew install --overwrite $FORMULAS
+if ! brew install --overwrite $FORMULAS; then
+	# --overwrite covers only the packages named, not their dependencies:
+	# Python (for glib) fails to link over bin/idle3.x of the runner image.
+	# Link the packages added now with --overwrite.
+	ls "$CELLAR" | comm -13 kegs-before.txt - | while read name; do
+		brew link --overwrite "$name" >/dev/null 2>&1 || echo "($name not linked)"
+	done
+fi
+for name in $FORMULAS; do
+	if ! brew list --versions "$name" >/dev/null; then
+		echo "::error::Homebrew package $name is not installed"
+		exit 1
+	fi
+done
 ls "$CELLAR" > kegs-after.txt
 
 if ! test -f "$CACHE"; then
