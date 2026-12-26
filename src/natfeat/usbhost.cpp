@@ -308,14 +308,19 @@ int usbhost_release_device(int virtdev_index)
 
 void usbhost_free_usb_devices(void)
 {
-	int i = 0;
+	int i;
 
-	while (devs[i] != NULL) {
-		if (virtual_device[i].connected)
+	for (i = 0; i < USB_MAX_DEVICE; i++) {
+		if (virtual_device[i].virtdev_available && virtual_device[i].connected)
 			usbhost_release_device(i);
+	}
 
-		libusb_close(devh[i]);
-		devh[i] = NULL;
+	i = 0;
+	while (devs[i] != NULL) {
+		if (devh[i]) {
+			libusb_close(devh[i]);
+			devh[i] = NULL;
+		}
 		i++;
 	}
 
