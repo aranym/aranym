@@ -1054,7 +1054,6 @@
 		17798DE50A652B51009733EB /* spcflags.h */ = {isa = PBXFileReference; fileEncoding = 5; lastKnownFileType = sourcecode.c.h; path = spcflags.h; sourceTree = "<group>"; };
 		17798DE60A652B51009733EB /* table68k */ = {isa = PBXFileReference; fileEncoding = 5; lastKnownFileType = text; path = table68k; sourceTree = "<group>"; };
 		17798DEA0A652B51009733EB /* ansidecl.h */ = {isa = PBXFileReference; fileEncoding = 5; lastKnownFileType = sourcecode.c.h; path = ansidecl.h; sourceTree = "<group>"; };
-		17798DEB0A652B51009733EB /* aratapif.c */ = {isa = PBXFileReference; fileEncoding = 5; lastKnownFileType = sourcecode.c.c; path = aratapif.c; sourceTree = "<group>"; };
 		17798DEC0A652B51009733EB /* autogen.sh */ = {isa = PBXFileReference; fileEncoding = 5; lastKnownFileType = text.script.sh; name = autogen.sh; path = ../../../autogen.sh; sourceTree = SOURCE_ROOT; };
 		17798DF60A652B51009733EB /* config.guess */ = {isa = PBXFileReference; fileEncoding = 5; lastKnownFileType = text.script.sh; name = config.guess; path = ../../../config.guess; sourceTree = SOURCE_ROOT; };
 		17798DFD0A652B51009733EB /* configure.ac */ = {isa = PBXFileReference; fileEncoding = 5; indentWidth = 4; lastKnownFileType = text; name = configure.ac; path = ../../../configure.ac; sourceTree = SOURCE_ROOT; tabWidth = 4; usesTabs = 0; };
@@ -1149,7 +1148,6 @@
 		B44B01C40D0744D30017F23B /* dlgKeypress.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = dlgKeypress.cpp; sourceTree = "<group>"; };
 		B4640D4B0C7C2E0F0000572B /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = /System/Library/Frameworks/Security.framework; sourceTree = "<absolute>"; };
 		B471E7C00D2A88750021DFA7 /* adler32.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = adler32.c; path = ../../adler32.c; sourceTree = SOURCE_ROOT; };
-		B47270880C6BB5D600A1379D /* aratapif.sh */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = text.script.sh; name = aratapif.sh; path = darwin/aratapif.sh; sourceTree = "<group>"; };
 		B47270900C6BB62700A1379D /* README_ethernet.txt */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = README_ethernet.txt; path = darwin/README_ethernet.txt; sourceTree = "<group>"; };
 		B472BB88176907CB00611354 /* gen_machfiles.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; name = gen_machfiles.sh; path = scripts/gen_machfiles.sh; sourceTree = "<group>"; };
 		B475E5A60D4FA41500C8607E /* dlgPartition.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = dlgPartition.cpp; sourceTree = "<group>"; };
@@ -1672,7 +1670,6 @@
 				B41C696D0C536D910013E498 /* darwin */,
 				17798E210A652B51009733EB /* MacOSX */,
 				17798DEA0A652B51009733EB /* ansidecl.h */,
-				17798DEB0A652B51009733EB /* aratapif.c */,
 				17FFD47E106953D40084B493 /* clipbrd_x11.cpp */,
 				17798E130A652B51009733EB /* getopt.c */,
 				17798E140A652B51009733EB /* getopt.h */,
@@ -1819,7 +1816,6 @@
 				B4844A730C7BA262003FE2D2 /* SDLMain.h */,
 				B4844A740C7BA262003FE2D2 /* SDLMain.M */,
 				B4844A640C7BA1A0003FE2D2 /* aranym.nib */,
-				B47270880C6BB5D600A1379D /* aratapif.sh */,
 				17A2B1960C66113000180C55 /* Makefile */,
 				B4A9E9C10C5B33AC00C156C3 /* ethernet_darwin.cpp */,
 				B4A9E9C20C5B33AC00C156C3 /* ethernet_darwin.h */,
