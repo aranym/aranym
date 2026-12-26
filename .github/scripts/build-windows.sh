@@ -55,30 +55,11 @@ rm -rf "$tmp"
 pkg-config --modversion slirp
 echo "::endgroup::"
 
-# what the patched libslirp gets as the host's DNS servers (from the
-# Windows settings, as Cygwin normally has no /etc/resolv.conf)
-echo "::group::DNS servers from Cygwin's resolver"
+# the DNS servers of the Windows settings, which the patched libslirp
+# uses (Cygwin normally has no /etc/resolv.conf)
+echo "::group::DNS servers"
 ls -l /etc/resolv.conf 2>/dev/null || echo "no /etc/resolv.conf"
-tmp=`mktemp -d`
-cat > "$tmp/dns.c" <<'EOF'
-#include <stdio.h>
-#include <string.h>
-#include <arpa/inet.h>
-#include <resolv.h>
-int main(void)
-{
-	struct __res_state state;
-	memset(&state, 0, sizeof(state));
-	if (res_ninit(&state) != 0)
-		return puts("res_ninit failed"), 1;
-	for (int i = 0; i < state.nscount && i < MAXNS; i++)
-		printf("%s\n", inet_ntoa(state.nsaddr_list[i].sin_addr));
-	res_nclose(&state);
-	return state.nscount ? 0 : 1;
-}
-EOF
-gcc -o "$tmp/dns.exe" "$tmp/dns.c" && "$tmp/dns.exe"
-rm -rf "$tmp"
+ipconfig /all | grep -i -A2 "DNS Servers" || true
 echo "::endgroup::"
 
 CONFIGURE_ARGS="--prefix=/usr --enable-usbhost --enable-slirp --with-sdl2-prefix=$MINGW_ROOT"

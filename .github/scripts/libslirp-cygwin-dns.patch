@@ -1,64 +1,129 @@
-libslirp: get the DNS servers from Cygwin's resolver
+libslirp: get the DNS server from Windows on Cygwin
 
 Built for Cygwin, libslirp takes its POSIX branch, which reads the DNS
-servers from /etc/resolv.conf. A Cygwin installation normally has none:
-Cygwin's resolver takes the servers from the Windows network settings.
-Without the file, the guest's queries to the virtual DNS server fail.
-Ask the resolver instead (res_ninit), which follows the current Windows
-settings; get_dns_addr() caches the answer for a second, as on Windows.
-Cygwin's resolver lists IPv4 servers only.
+servers from /etc/resolv.conf. A Cygwin installation normally has none,
+and Cygwin's resolver does not list the Windows servers (res_ninit()
+returns none), so the guest's queries to the virtual DNS server failed.
+Ask Windows instead with GetNetworkParams(), as the native Windows build
+of libslirp does; get_dns_addr() caches the answer for a second, so it
+follows changes of the Windows settings. The Windows call is in a file
+of its own, as the Windows headers clash with Cygwin's socket headers.
+IPv4 DNS servers only.
 
 Applied by .github/scripts/build-windows.sh to libslirp 4.9.9.
 
+diff --git a/meson.build b/meson.build
+index ff86fde..d237682 100644
+--- a/meson.build
++++ b/meson.build
+@@ -118,6 +118,10 @@ if host_system == 'windows'
+   if target_winver != ''
+     cargs += '-DTARGET_WINVER=@0@'.format(target_winver)
+   endif
++elif host_system == 'cygwin'
++  libslirp_deps += [
++    cc.find_library('iphlpapi')
++  ]
+ elif host_system == 'darwin'
+   libslirp_deps += [
+     cc.find_library('resolv')
+@@ -165,6 +169,9 @@ sources = [
+   'src/version.c',
+   'src/vmstate.c',
+ ]
++if host_system == 'cygwin'
++  sources += 'src/cygwin-dns.c'
++endif
+ 
+ mapfile = 'src/libslirp.map'
+ vflag = []
+diff --git a/src/cygwin-dns.c b/src/cygwin-dns.c
+new file mode 100644
+index 0000000..aa57af6
+--- /dev/null
++++ b/src/cygwin-dns.c
+@@ -0,0 +1,46 @@
++/* SPDX-License-Identifier: BSD-3-Clause */
++/*
++ * The host's DNS server for Cygwin builds. Cygwin normally has no
++ * /etc/resolv.conf, and its resolver does not list the Windows servers,
++ * so ask Windows. This is a file of its own because the Windows headers
++ * clash with Cygwin's socket headers that slirp.c uses.
++ */
++#include <stdlib.h>
++#include <string.h>
++#include <windows.h>
++#include <iphlpapi.h>
++
++int slirp_cygwin_get_dns(char *buf, size_t len);
++
++/* Copy the first DNS server of the Windows settings (dotted IPv4) into buf.
++ * Return 0 on success, -1 if Windows knows none. */
++int slirp_cygwin_get_dns(char *buf, size_t len)
++{
++    ULONG size = sizeof(FIXED_INFO);
++    FIXED_INFO *info = malloc(size);
++    DWORD ret;
++    int found = -1;
++
++    if (!info)
++        return -1;
++    ret = GetNetworkParams(info, &size);
++    if (ret == ERROR_BUFFER_OVERFLOW) {
++        free(info);
++        info = malloc(size);
++        if (!info)
++            return -1;
++        ret = GetNetworkParams(info, &size);
++    }
++    if (ret == ERROR_SUCCESS) {
++        for (IP_ADDR_STRING *a = &info->DnsServerList; a; a = a->Next) {
++            if (a->IpAddress.String[0] && len > 0) {
++                strncpy(buf, a->IpAddress.String, len - 1);
++                buf[len - 1] = '\0';
++                found = 0;
++                break;
++            }
++        }
++    }
++    free(info);
++    return found;
++}
 diff --git a/src/slirp.c b/src/slirp.c
-index 9b7526a..2421522 100644
+index 9b7526a..5c31b25 100644
 --- a/src/slirp.c
 +++ b/src/slirp.c
-@@ -383,6 +383,54 @@ int get_dns6_addr(struct in6_addr *pdns6_addr, uint16_t *pdns6_port,
+@@ -383,6 +383,40 @@ int get_dns6_addr(struct in6_addr *pdns6_addr, uint16_t *pdns6_port,
                                    scope_id, &dns6_scope_id, &dns6_addr_time);
  }
  
 +#elif defined(__CYGWIN__)
 +
-+/*
-+ * Cygwin normally has no /etc/resolv.conf: its resolver takes the DNS
-+ * servers from the Windows network settings instead. Ask it for them.
-+ */
-+#include <resolv.h>
++/* in cygwin-dns.c */
++int slirp_cygwin_get_dns(char *buf, size_t len);
 +
 +int get_dns_addr(struct in_addr *pdns_addr, uint16_t *pdns_port)
 +{
-+    struct __res_state state;
-+    int found = 0;
++    char server[16];
++    struct in_addr addr;
 +
 +    if (dns_addr.s_addr != 0 && (curtime - dns_addr_time) < TIMEOUT_DEFAULT) {
 +        *pdns_addr = dns_addr;
 +        *pdns_port = dns_port;
 +        return 0;
 +    }
-+
-+    memset(&state, 0, sizeof(state));
-+    if (res_ninit(&state) != 0) {
++    if (slirp_cygwin_get_dns(server, sizeof(server)) != 0 ||
++        !inet_aton(server, &addr)) {
 +        return -1;
 +    }
-+    DEBUG_MISC("IP address of your DNS(s):");
-+    for (int i = 0; i < state.nscount && i < MAXNS; i++) {
-+        const struct sockaddr_in *sin = &state.nsaddr_list[i];
-+        if (sin->sin_family != AF_INET || sin->sin_addr.s_addr == INADDR_ANY) {
-+            continue;
-+        }
-+        if (!found++) {
-+            *pdns_addr = dns_addr = sin->sin_addr;
-+            *pdns_port = dns_port = sin->sin_port ? sin->sin_port : htons(53);
-+            dns_addr_time = curtime;
-+        }
-+        DEBUG_MISC("  %s", inet_ntoa(sin->sin_addr));
-+    }
-+    res_nclose(&state);
-+    return found ? 0 : -1;
++    DEBUG_MISC("IP address of your DNS: %s", server);
++    *pdns_addr = dns_addr = addr;
++    *pdns_port = dns_port = htons(53);
++    dns_addr_time = curtime;
++    return 0;
 +}
 +
-+/* Cygwin's resolver lists IPv4 servers only */
++/* Only IPv4 DNS servers for now */
 +int get_dns6_addr(struct in6_addr *pdns6_addr, uint16_t *pdns6_port,
 +                  uint32_t *scope_id)
 +{
