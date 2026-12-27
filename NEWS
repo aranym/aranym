@@ -1,3 +1,14 @@
+????/??/?? - version 2.3.1 released
+==========
+
+ * the JIT could get stuck on a NOP when an interrupt was pending, which
+   sometimes hung the boot of FreeMiNT with the JIT (by Rob Mahlert)
+ * in builds with direct addressing, such as the JIT builds, a bus error
+   on an access to missing hardware has the function code in its stack
+   frame, and the address the program used ($FFxxxxxx instead of
+   $00xxxxxx), as in the other builds (by Rob Mahlert)
+
+
 2026/12/26 - version 2.3.0 released
 ==========
 
