@@ -51,6 +51,9 @@ where TOS/GEM applications could continue to live forever.
      scsi/ide/whatsoever emulation
    - USB and PCI NatFeat support for developing Atari drivers on ARAnyM
    - runs on Linux, Windows, macOS and other systems with SDL2
+   - a built-in MCP server, so an AI agent can drive the machine: screen,
+     keyboard, mouse, serial, floppy and a 68040 debugger
+     (see [doc/MCP.md](doc/MCP.md))
 
 Any help with programming, documentation or porting is very welcome!
 

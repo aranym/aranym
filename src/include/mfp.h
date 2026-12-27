@@ -102,6 +102,7 @@ public:
 	virtual uint8 handleRead(memptr);
 	virtual void handleWrite(memptr, uint8);
 	void IRQ(int, int count);
+	void mcpSerialPoll();	// the MCP tools' serial input (ENABLE_MCP)
 	void setGPIPbit(int mask, int value);
 	int doInterrupt(void);
 	int timerC_ms_ticks();
