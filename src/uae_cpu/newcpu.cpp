@@ -46,6 +46,9 @@
 #endif
 #include "fpu/fpu.h"
 #include "natfeats.h"
+#ifdef ENABLE_MCP
+#include "aranym_mcp.h"
+#endif
 #include "disasm-glue.h"
 #include "nf_objs.h"
 
@@ -1342,6 +1345,10 @@ static inline void m68k_do_execute_one (void)
 {
     uae_u32 pc;
     uae_u32 opcode;
+#ifdef ENABLE_MCP
+    if (aranym_mcp_dbg_active)
+	aranym_mcp_dbg_check(m68k_getpc());	// an MCP breakpoint or step
+#endif
 	regs.fault_pc = pc = m68k_getpc();
 #ifdef FULL_HISTORY
 #ifdef NEED_TO_DEBUG_BADLY
