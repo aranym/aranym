@@ -15,8 +15,15 @@
 	GNU General Public License for more details.
 
 	You should have received a copy of the GNU General Public License
-	along with this program; if not, write to the Free Software
-	Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+	along with this program; if not, see <https://www.gnu.org/licenses/>.
+*/
+
+/*
+	This version of the file is taken from Hatari (src/falcon/dsp_disasm.c,
+	commit 8a850e712ffa58342ab781010d88dbc11023de59), where the
+	Hatari developers continued the work on this DSP emulation, and
+	was then changed for ARAnyM. src/dsp-source.json records the hashes
+	of the Hatari file and of this one.
 */
 
 #ifdef HAVE_CONFIG_H
@@ -24,12 +31,14 @@
 #endif
 
 #include <string.h>
+#include <inttypes.h>
+#include <stdbool.h>
+#include <stdio.h>
 
 #include "dsp_core.h"
 #include "dsp_cpu.h"
 #include "dsp_disasm.h"
 
-#define DEBUG 0
 
 /* More disasm infos, if wanted */
 #define DSP_DISASM_REG_PC 0
@@ -38,41 +47,46 @@
  *	Defines
  **********************************/
 
-#define BITMASK(x)	((1<<(x))-1)
-
 /**********************************
  *	Variables
  **********************************/
 
 /* Current instruction */
-static Uint32 cur_inst;
+static uint32_t cur_inst;
+static uint16_t disasm_cur_inst_len;
+static char str_instr[90];
+static char str_instr2[192];
+static char parallelmove_name[64];
 
 /* Previous instruction */
-static Uint32 prev_inst_pc = 0x10000;	/* Init to an invalid value */
+static uint32_t prev_inst_pc;
+static bool isLooping;
 
-static dsp_core_t *dsp_core;
+/* Used to display dc instead of unknown instruction for illegal opcodes */
+static bool isInDisasmMode;
 
-void dsp56k_disasm_init(dsp_core_t *my_dsp_core)
+void dsp56k_disasm_init(void)
 {
-	dsp_core = my_dsp_core;
+	prev_inst_pc = 0x10000;		/* Init to an invalid value */
+	isLooping = false;
+	isInDisasmMode = false;
 }
 
 /**********************************
  *	Register change
  **********************************/
 
-static Uint32 registers_save[64];
-static Uint32 registers_changed[64];
+static uint32_t registers_save[64];
 #if DSP_DISASM_REG_PC
-static Uint32 pc_save;
+static uint32_t pc_save;
 #endif
 
 static const char *registers_name[64]={
-	"???","???","???","???",
+	"","","","",
 	"x0","x1","y0","y1",
 	"a0","b0","a2","b2",
 	"a1","b1","a","b",
-	
+
 	"r0","r1","r2","r3",
 	"r4","r5","r6","r7",
 	"n0","n1","n2","n3",
@@ -80,30 +94,341 @@ static const char *registers_name[64]={
 
 	"m0","m1","m2","m3",
 	"m4","m5","m6","m7",
-	"???","???","???","???",
-	"???","???","???","???",
+	"","","","",
+	"","","","",
 
-	"???","???","???","???",
-	"???","???","???","???",
-	"???","sr","omr","sp",
+	"","","","",
+	"","","","",
+	"","sr","omr","sp",
 	"ssh","ssl","la","lc"
 };
 
-void dsp56k_disasm_reg_read(void)
+/**********************************
+ *	Opcode disassembler
+ **********************************/
+
+static uint32_t read_memory(uint32_t currPc);
+
+typedef void (*dsp_emul_t)(void);
+
+static void opcode8h_0(void);
+
+static int dsp_calc_ea(uint32_t ea_mode, char *dest, unsigned dest_size);
+static void dsp_calc_cc(uint32_t cc_mode, char *dest);
+static void dsp_undefined(void);
+
+/* Instructions without parallel moves */
+static void dsp_andi(void);
+static void dsp_bchg_aa(void);
+static void dsp_bchg_ea(void);
+static void dsp_bchg_pp(void);
+static void dsp_bchg_reg(void);
+static void dsp_bclr_aa(void);
+static void dsp_bclr_ea(void);
+static void dsp_bclr_pp(void);
+static void dsp_bclr_reg(void);
+static void dsp_bset_aa(void);
+static void dsp_bset_ea(void);
+static void dsp_bset_pp(void);
+static void dsp_bset_reg(void);
+static void dsp_btst_aa(void);
+static void dsp_btst_ea(void);
+static void dsp_btst_pp(void);
+static void dsp_btst_reg(void);
+static void dsp_div(void);
+static void dsp_enddo(void);
+static void dsp_illegal(void);
+static void dsp_jcc_imm(void);
+static void dsp_jcc_ea(void);
+static void dsp_jclr_aa(void);
+static void dsp_jclr_ea(void);
+static void dsp_jclr_pp(void);
+static void dsp_jclr_reg(void);
+static void dsp_jmp_ea(void);
+static void dsp_jmp_imm(void);
+static void dsp_jscc_ea(void);
+static void dsp_jscc_imm(void);
+static void dsp_jsclr_aa(void);
+static void dsp_jsclr_ea(void);
+static void dsp_jsclr_pp(void);
+static void dsp_jsclr_reg(void);
+static void dsp_jset_aa(void);
+static void dsp_jset_ea(void);
+static void dsp_jset_pp(void);
+static void dsp_jset_reg(void);
+static void dsp_jsr_ea(void);
+static void dsp_jsr_imm(void);
+static void dsp_jsset_aa(void);
+static void dsp_jsset_ea(void);
+static void dsp_jsset_pp(void);
+static void dsp_jsset_reg(void);
+static void dsp_lua(void);
+static void dsp_movem_ea(void);
+static void dsp_movem_aa(void);
+static void dsp_nop(void);
+static void dsp_norm(void);
+static void dsp_ori(void);
+static void dsp_reset(void);
+static void dsp_rti(void);
+static void dsp_rts(void);
+static void dsp_stop(void);
+static void dsp_swi(void);
+static void dsp_tcc(void);
+static void dsp_wait(void);
+static void dsp_do_ea(void);
+static void dsp_do_aa(void);
+static void dsp_do_imm(void);
+static void dsp_do_reg(void);
+static void dsp_rep_aa(void);
+static void dsp_rep_ea(void);
+static void dsp_rep_imm(void);
+static void dsp_rep_reg(void);
+static void dsp_movec_aa(void);
+static void dsp_movec_ea(void);
+static void dsp_movec_imm(void);
+static void dsp_movec_reg(void);
+static void dsp_movep_0(void);
+static void dsp_movep_1(void);
+static void dsp_movep_23(void);
+
+/* Parallel moves */
+static void dsp_pm_class2(void);
+static void dsp_pm(void);
+static void dsp_pm_0(void);
+static void dsp_pm_1(void);
+static void dsp_pm_2(void);
+static void dsp_pm_4(void);
+static void dsp_pm_8(void);
+
+
+static const dsp_emul_t opcodes8h[512] = {
+	/* 0x00 - 0x3f */
+	opcode8h_0, dsp_undefined, dsp_undefined, dsp_undefined, opcode8h_0, dsp_andi, dsp_undefined, dsp_ori,
+	dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_andi, dsp_undefined, dsp_ori,
+	dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_andi, dsp_undefined, dsp_ori,
+	dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_andi, dsp_undefined, dsp_ori,
+	dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_undefined, dsp_undefined, dsp_div, dsp_div, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_norm, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+
+	/* 0x40 - 0x7f */
+	dsp_tcc, dsp_tcc, dsp_tcc, dsp_tcc, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_tcc, dsp_tcc, dsp_tcc, dsp_tcc, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_tcc, dsp_tcc, dsp_tcc, dsp_tcc, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_tcc, dsp_tcc, dsp_tcc, dsp_tcc, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_tcc, dsp_tcc, dsp_tcc, dsp_tcc, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_tcc, dsp_tcc, dsp_tcc, dsp_tcc, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_tcc, dsp_tcc, dsp_tcc, dsp_tcc, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_tcc, dsp_tcc, dsp_tcc, dsp_tcc, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+
+	/* 0x80 - 0xbf */
+	dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_lua, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_movec_reg, dsp_undefined, dsp_undefined,
+	dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_movec_reg, dsp_undefined, dsp_undefined,
+	dsp_undefined, dsp_movec_aa, dsp_undefined, dsp_movec_aa, dsp_undefined, dsp_movec_imm, dsp_undefined, dsp_undefined,
+	dsp_undefined, dsp_movec_ea, dsp_undefined, dsp_movec_ea, dsp_undefined, dsp_movec_imm, dsp_undefined, dsp_undefined,
+	dsp_undefined, dsp_movec_aa, dsp_undefined, dsp_movec_aa, dsp_undefined, dsp_movec_imm, dsp_undefined, dsp_undefined,
+	dsp_undefined, dsp_movec_ea, dsp_undefined, dsp_movec_ea, dsp_undefined, dsp_movec_imm, dsp_undefined, dsp_undefined,
+
+	/* 0xc0 - 0xff */
+	dsp_do_aa, dsp_rep_aa, dsp_do_aa, dsp_rep_aa, dsp_do_imm, dsp_rep_imm, dsp_undefined, dsp_undefined,
+	dsp_do_ea, dsp_rep_ea, dsp_do_ea, dsp_rep_ea, dsp_do_imm, dsp_rep_imm, dsp_undefined, dsp_undefined,
+	dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_do_imm, dsp_rep_imm, dsp_undefined, dsp_undefined,
+	dsp_do_reg, dsp_rep_reg, dsp_undefined, dsp_undefined, dsp_do_imm, dsp_rep_imm, dsp_undefined, dsp_undefined,
+	dsp_movem_aa, dsp_movem_aa, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_movem_ea, dsp_movem_ea, dsp_undefined, dsp_undefined,
+	dsp_movem_aa, dsp_movem_aa, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_movem_ea, dsp_movem_ea, dsp_undefined, dsp_undefined,
+
+	/* 0x100 - 0x13f */
+	dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2,
+	dsp_movep_0, dsp_movep_0, dsp_movep_1, dsp_movep_1, dsp_movep_23, dsp_movep_23, dsp_movep_23, dsp_movep_23,
+	dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2,
+	dsp_movep_0, dsp_movep_0, dsp_movep_1, dsp_movep_1, dsp_movep_23, dsp_movep_23, dsp_movep_23, dsp_movep_23,
+	dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2,
+	dsp_movep_0, dsp_movep_0, dsp_movep_1, dsp_movep_1, dsp_movep_23, dsp_movep_23, dsp_movep_23, dsp_movep_23,
+	dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2, dsp_pm_class2,
+	dsp_movep_0, dsp_movep_0, dsp_movep_1, dsp_movep_1, dsp_movep_23, dsp_movep_23, dsp_movep_23, dsp_movep_23,
+
+	/* 0x140 - 0x17f */
+	dsp_bclr_aa, dsp_bset_aa, dsp_bclr_aa, dsp_bset_aa, dsp_jclr_aa, dsp_jset_aa, dsp_jclr_aa, dsp_jset_aa,
+	dsp_bclr_ea, dsp_bset_ea, dsp_bclr_ea, dsp_bset_ea, dsp_jclr_ea, dsp_jset_ea, dsp_jclr_ea, dsp_jset_ea,
+	dsp_bclr_pp, dsp_bset_pp, dsp_bclr_pp, dsp_bset_pp, dsp_jclr_pp, dsp_jset_pp, dsp_jclr_pp, dsp_jset_pp,
+	dsp_jclr_reg, dsp_jset_reg, dsp_bclr_reg, dsp_bset_reg, dsp_jmp_ea, dsp_jcc_ea, dsp_undefined, dsp_undefined,
+	dsp_bchg_aa, dsp_btst_aa, dsp_bchg_aa, dsp_btst_aa, dsp_jsclr_aa, dsp_jsset_aa, dsp_jsclr_aa, dsp_jsset_aa,
+	dsp_bchg_ea, dsp_btst_ea, dsp_bchg_ea, dsp_btst_ea, dsp_jsclr_ea, dsp_jsset_ea, dsp_jsclr_ea, dsp_jsset_ea,
+	dsp_bchg_pp, dsp_btst_pp, dsp_bchg_pp, dsp_btst_pp, dsp_jsclr_pp, dsp_jsset_pp, dsp_jsclr_pp, dsp_jsset_pp,
+	dsp_jsclr_reg, dsp_jsset_reg, dsp_bchg_reg, dsp_btst_reg, dsp_jsr_ea, dsp_jscc_ea, dsp_undefined, dsp_undefined,
+
+	/* 0x180 - 0x1bf: JMP xxx ignores bits 12-15, as the original ARAnyM core
+	 * did; MagiC 6.2 runs DSP code that sets them (0x0c5108). */
+	dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm,
+	dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm,
+	dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm,
+	dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm, dsp_jmp_imm,
+	dsp_jsr_imm, dsp_jsr_imm, dsp_jsr_imm, dsp_jsr_imm, dsp_jsr_imm, dsp_jsr_imm, dsp_jsr_imm, dsp_jsr_imm,
+	dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+	dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined, dsp_undefined,
+
+	/* 0x1c0 - 0x1ff */
+	dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm,
+	dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm,
+	dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm,
+	dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm, dsp_jcc_imm,
+	dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm,
+	dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm,
+	dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm,
+	dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm, dsp_jscc_imm,
+};
+
+static const char* opcodes_alu[256] = {
+	/* 0x00 - 0x3f */
+	"move"     , "tfr b,a", "addr b,a", "tst a", "undefined", "cmp b,a"  , "subr b,a", "cmpm b,a",
+	"undefined", "tfr a,b", "addr a,b", "tst b", "undefined", "cmp a,b"  , "subr a,b", "cmpm a,b",
+	"add b,a"  , "rnd a"  , "addl b,a", "clr a", "sub b,a"  , "undefined", "subl b,a", "not a",
+	"add a,b"  , "rnd b"  , "addl a,b", "clr b", "sub a,b"  , "undefined", "subl a,b", "not b",
+	"add x,a"  , "adc x,a", "asr a" , "lsr a", "sub x,a"  , "sbc x,a"  , "abs a" , "ror a",
+	"add x,b"  , "adc x,b", "asr b" , "lsr b", "sub x,b"  , "sbc x,b"  , "abs b" , "ror b",
+	"add y,a"  , "adc y,a", "asl a" , "lsl a", "sub y,a"  , "sbc y,a"  , "neg a" , "rol a",
+	"add y,b"  , "adc y,b", "asl b" , "lsl b", "sub y,b"  , "sbc y,b"  , "neg b" , "rol b",
+
+	/* 0x40 - 0x7f */
+	"add x0,a", "tfr x0,a", "or x0,a", "eor x0,a", "sub x0,a", "cmp x0,a", "and x0,a", "cmpm x0,a",
+	"add x0,b", "tfr x0,b", "or x0,b", "eor x0,b", "sub x0,b", "cmp x0,b", "and x0,b", "cmpm x0,b",
+	"add y0,a", "tfr y0,a", "or y0,a", "eor y0,a", "sub y0,a", "cmp y0,a", "and y0,a", "cmpm y0,a",
+	"add y0,b", "tfr y0,b", "or y0,b", "eor y0,b", "sub y0,b", "cmp y0,b", "and y0,b", "cmpm y0,b",
+	"add x1,a", "tfr x1,a", "or x1,a", "eor x1,a", "sub x1,a", "cmp x1,a", "and x1,a", "cmpm x1,a",
+	"add x1,b", "tfr x1,b", "or x1,b", "eor x1,b", "sub x1,b", "cmp x1,b", "and x1,b", "cmpm x1,b",
+	"add y1,a", "tfr y1,a", "or y1,a", "eor y1,a", "sub y1,a", "cmp y1,a", "and y1,a", "cmpm y1,a",
+	"add y1,b", "tfr y1,b", "or y1,b", "eor y1,b", "sub y1,b", "cmp y1,b", "and y1,b", "cmpm y1,b",
+
+	/* 0x80 - 0xbf */
+	"mpy +x0,x0,a", "mpyr +x0,x0,a", "mac +x0,x0,a", "macr +x0,x0,a", "mpy -x0,x0,a", "mpyr -x0,x0,a", "mac -x0,x0,a", "macr -x0,x0,a",
+	"mpy +x0,x0,b", "mpyr +x0,x0,b", "mac +x0,x0,b", "macr +x0,x0,b", "mpy -x0,x0,b", "mpyr -x0,x0,b", "mac -x0,x0,b", "macr -x0,x0,b",
+	"mpy +y0,y0,a", "mpyr +y0,y0,a", "mac +y0,y0,a", "macr +y0,y0,a", "mpy -y0,y0,a", "mpyr -y0,y0,a", "mac -y0,y0,a", "macr -y0,y0,a",
+	"mpy +y0,y0,b", "mpyr +y0,y0,b", "mac +y0,y0,b", "macr +y0,y0,b", "mpy -y0,y0,b", "mpyr -y0,y0,b", "mac -y0,y0,b", "macr -y0,y0,b",
+	"mpy +x1,x0,a", "mpyr +x1,x0,a", "mac +x1,x0,a", "macr +x1,x0,a", "mpy -x1,x0,a", "mpyr -x1,x0,a", "mac -x1,x0,a", "macr -x1,x0,a",
+	"mpy +x1,x0,b", "mpyr +x1,x0,b", "mac +x1,x0,b", "macr +x1,x0,b", "mpy -x1,x0,b", "mpyr -x1,x0,b", "mac -x1,x0,b", "macr -x1,x0,b",
+	"mpy +y1,y0,a", "mpyr +y1,y0,a", "mac +y1,y0,a", "macr +y1,y0,a", "mpy -y1,y0,a", "mpyr -y1,y0,a", "mac -y1,y0,a", "macr -y1,y0,a",
+	"mpy +y1,y0,b", "mpyr +y1,y0,b", "mac +y1,y0,b", "macr +y1,y0,b", "mpy -y1,y0,b", "mpyr -y1,y0,b", "mac -y1,y0,b", "macr -y1,y0,b",
+
+	/* 0xc0 - 0xff */
+	"mpy +x0,y1,a", "mpyr +x0,y1,a", "mac +x0,y1,a", "macr +x0,y1,a", "mpy -x0,y1,a", "mpyr -x0,y1,a", "mac -x0,y1,a", "macr -x0,y1,a",
+	"mpy +x0,y1,b", "mpyr +x0,y1,b", "mac +x0,y1,b", "macr +x0,y1,b", "mpy -x0,y1,b", "mpyr -x0,y1,b", "mac -x0,y1,b", "macr -x0,y1,b",
+	"mpy +y0,x0,a", "mpyr +y0,x0,a", "mac +y0,x0,a", "macr +y0,x0,a", "mpy -y0,x0,a", "mpyr -y0,x0,a", "mac -y0,x0,a", "macr -y0,x0,a",
+	"mpy +y0,x0,b", "mpyr +y0,x0,b", "mac +y0,x0,b", "macr +y0,x0,b", "mpy -y0,x0,b", "mpyr -y0,x0,b", "mac -y0,x0,b", "macr -y0,x0,b",
+	"mpy +x1,y0,a", "mpyr +x1,y0,a", "mac +x1,y0,a", "macr +x1,y0,a", "mpy -x1,y0,a", "mpyr -x1,y0,a", "mac -x1,y0,a", "macr -x1,y0,a",
+	"mpy +x1,y0,b", "mpyr +x1,y0,b", "mac +x1,y0,b", "macr +x1,y0,b", "mpy -x1,y0,b", "mpyr -x1,y0,b", "mac -x1,y0,b", "macr -x1,y0,b",
+	"mpy +y1,x1,a", "mpyr +y1,x1,a", "mac +y1,x1,a", "macr +y1,x1,a", "mpy -y1,x1,a", "mpyr -y1,x1,a", "mac -y1,x1,a", "macr -y1,x1,a",
+	"mpy +y1,x1,b", "mpyr +y1,x1,b", "mac +y1,x1,b", "macr +y1,x1,b", "mpy -y1,x1,b", "mpyr -y1,x1,b", "mac -y1,x1,b", "macr -y1,x1,b"
+};
+
+
+
+static const dsp_emul_t opcodes_parmove[16] = {
+	dsp_pm_0,
+	dsp_pm_1,
+	dsp_pm_2,
+	dsp_pm_2,
+	dsp_pm_4,
+	dsp_pm_4,
+	dsp_pm_4,
+	dsp_pm_4,
+
+	dsp_pm_8,
+	dsp_pm_8,
+	dsp_pm_8,
+	dsp_pm_8,
+	dsp_pm_8,
+	dsp_pm_8,
+	dsp_pm_8,
+	dsp_pm_8
+};
+
+static const int registers_tcc[16][2] = {
+	{DSP_REG_B,DSP_REG_A},
+	{DSP_REG_A,DSP_REG_B},
+	{DSP_REG_NULL,DSP_REG_NULL},
+	{DSP_REG_NULL,DSP_REG_NULL},
+
+	{DSP_REG_NULL,DSP_REG_NULL},
+	{DSP_REG_NULL,DSP_REG_NULL},
+	{DSP_REG_NULL,DSP_REG_NULL},
+	{DSP_REG_NULL,DSP_REG_NULL},
+
+	{DSP_REG_X0,DSP_REG_A},
+	{DSP_REG_X0,DSP_REG_B},
+	{DSP_REG_Y0,DSP_REG_A},
+	{DSP_REG_Y0,DSP_REG_B},
+
+	{DSP_REG_X1,DSP_REG_A},
+	{DSP_REG_X1,DSP_REG_B},
+	{DSP_REG_Y1,DSP_REG_A},
+	{DSP_REG_Y1,DSP_REG_B}
+};
+
+static const char *registers_lmove[8] = {
+	"a10",
+	"b10",
+	"x",
+	"y",
+	"a",
+	"b",
+	"ab",
+	"ba"
+};
+
+static const char *ea_names[9] = {
+	"(r%d)-n%d",	/* 000xxx */
+	"(r%d)+n%d",	/* 001xxx */
+	"(r%d)-",		/* 010xxx */
+	"(r%d)+",		/* 011xxx */
+	"(r%d)",		/* 100xxx */
+	"(r%d+n%d)",	/* 101xxx */
+	"$%04x",		/* 110000 */
+	"-(r%d)",		/* 111xxx */
+	"$%06x"		/* 110100 */
+};
+
+static const char *cc_name[16] = {
+	"cc",
+	"ge",
+	"ne",
+	"pl",
+	"nn",
+	"ec",
+	"lc",
+	"gt",
+
+	"cs",
+	"lt",
+	"eq",
+	"mi",
+	"nr",
+	"es",
+	"ls",
+	"le"
+};
+
+void dsp56k_disasm_reg_save(void)
 {
-	memcpy(registers_save, dsp_core->registers , sizeof(registers_save));
-	memset(registers_changed, 0, sizeof(registers_changed));
+	memcpy(registers_save, dsp_core.registers , sizeof(registers_save));
 #if DSP_DISASM_REG_PC
-	pc_save = dsp_core->pc;
+	pc_save = dsp_core.pc;
 #endif
 }
 
-void dsp56k_disasm_reg_compare(void)
+void dsp56k_disasm_reg_compare(FILE *fp)
 {
 	int i;
-	
-	for (i=0;i<64;i++) {
-		if (!registers_changed[i]) {
+	bool bRegA = false;
+	bool bRegB = false;
+
+	for (i=4; i<64; i++) {
+		if (registers_save[i] == dsp_core.registers[i]) {
 			continue;
 		}
 
@@ -112,11 +437,7 @@ void dsp56k_disasm_reg_compare(void)
 			case DSP_REG_X1:
 			case DSP_REG_Y0:
 			case DSP_REG_Y1:
-			case DSP_REG_A0:
-			case DSP_REG_A1:
-			case DSP_REG_B0:
-			case DSP_REG_B1:
-				fprintf(stderr,"Dsp: Reg: %s: 0x%06x -> 0x%06x\n", registers_name[i], registers_save[i] & BITMASK(24), dsp_core->registers[i]  & BITMASK(24));
+				fprintf(fp, "\tReg: %s  $%06x -> $%06x\n", registers_name[i], registers_save[i], dsp_core.registers[i]);
 				break;
 			case DSP_REG_R0:
 			case DSP_REG_R1:
@@ -145,583 +466,115 @@ void dsp56k_disasm_reg_compare(void)
 			case DSP_REG_SR:
 			case DSP_REG_LA:
 			case DSP_REG_LC:
-				fprintf(stderr,"Dsp: Reg: %s: 0x%04x -> 0x%04x\n", registers_name[i], registers_save[i] & BITMASK(16), dsp_core->registers[i]  & BITMASK(16));
+				fprintf(fp, "\tReg: %s  $%04x -> $%04x\n", registers_name[i], registers_save[i], dsp_core.registers[i]);
 				break;
-			case DSP_REG_A2:
-			case DSP_REG_B2:
 			case DSP_REG_OMR:
 			case DSP_REG_SP:
 			case DSP_REG_SSH:
 			case DSP_REG_SSL:
-				fprintf(stderr,"Dsp: Reg: %s: 0x%02x -> 0x%02x\n", registers_name[i], registers_save[i] & BITMASK(8), dsp_core->registers[i]  & BITMASK(8));
+				fprintf(fp, "\tReg: %s  $%02x -> $%02x\n", registers_name[i], registers_save[i], dsp_core.registers[i]);
 				break;
-			case DSP_REG_A:
-			case DSP_REG_B:
-				{
-					fprintf(stderr,"Dsp: Reg: %s: 0x%02x:%06x:%06x -> 0x%02x:%06x:%06x\n",
-						registers_name[i],
-						registers_save[DSP_REG_A2+(i & 1)] & BITMASK(8),
-						registers_save[DSP_REG_A1+(i & 1)] & BITMASK(24),
-						registers_save[DSP_REG_A0+(i & 1)] & BITMASK(24),
-						dsp_core->registers[DSP_REG_A2+(i & 1)]  & BITMASK(8),
-						dsp_core->registers[DSP_REG_A1+(i & 1)]  & BITMASK(24),
-						dsp_core->registers[DSP_REG_A0+(i & 1)]  & BITMASK(24)
+			case DSP_REG_A0:
+			case DSP_REG_A1:
+			case DSP_REG_A2:
+				if (bRegA == false) {
+					fprintf(fp, "\tReg: a   $%02x:%06x:%06x -> $%02x:%06x:%06x\n",
+						registers_save[DSP_REG_A2],	registers_save[DSP_REG_A1],	registers_save[DSP_REG_A0],
+						dsp_core.registers[DSP_REG_A2],	dsp_core.registers[DSP_REG_A1],	dsp_core.registers[DSP_REG_A0]
 					);
+					bRegA = true;
+				}
+				break;
+			case DSP_REG_B0:
+			case DSP_REG_B1:
+			case DSP_REG_B2:
+				if (bRegB == false) {
+					fprintf(fp, "\tReg: b   $%02x:%06x:%06x -> $%02x:%06x:%06x\n",
+						registers_save[DSP_REG_B2],	registers_save[DSP_REG_B1],	registers_save[DSP_REG_B0],
+						dsp_core.registers[DSP_REG_B2],	dsp_core.registers[DSP_REG_B1],	dsp_core.registers[DSP_REG_B0]
+					);
+					bRegB = true;
 				}
 				break;
 		}
 	}
+
 #if DSP_DISASM_REG_PC
-	if (pc_save != dsp_core->pc) {
-		fprintf(stderr,"Dsp: Reg: pc: 0x%04x -> 0x%04x\n", pc_save, dsp_core->pc);
+	if (pc_save != dsp_core.pc) {
+		fprintf(fp, "\tReg: pc  $%04x -> $%04x\n", pc_save, dsp_core.pc);
 	}
 #endif
 }
 
-/**********************************
- *	Opcode disassembler
- **********************************/
-
-static Uint32 read_memory(Uint32 currPc);
-
-typedef void (*dsp_emul_t)(void);
-
-static void opcode8h_0(void);
-static void opcode8h_1(void);
-static void opcode8h_4(void);
-static void opcode8h_6(void);
-static void opcode8h_8(void);
-static void opcode8h_a(void);
-static void opcode8h_b(void);
-
-static int dsp_calc_ea(Uint32 ea_mode, char *dest);
-static void dsp_calc_cc(Uint32 cc_mode, char *dest);
-static void dsp_undefined(void);
-
-/* Instructions without parallel moves */
-static void dsp_andi(void);
-static void dsp_bchg(void);
-static void dsp_bclr(void);
-static void dsp_bset(void);
-static void dsp_btst(void);
-static void dsp_div(void);
-static void dsp_do(void);
-static void dsp_enddo(void);
-static void dsp_illegal(void);
-static void dsp_jcc(void);
-static void dsp_jclr(void);
-static void dsp_jmp(void);
-static void dsp_jscc(void);
-static void dsp_jsclr(void);
-static void dsp_jset(void);
-static void dsp_jsr(void);
-static void dsp_jsset(void);
-static void dsp_lua(void);
-static void dsp_movec(void);
-static void dsp_movem(void);
-static void dsp_movep(void);
-static void dsp_nop(void);
-static void dsp_norm(void);
-static void dsp_ori(void);
-static void dsp_rep(void);
-static void dsp_reset(void);
-static void dsp_rti(void);
-static void dsp_rts(void);
-static void dsp_stop(void);
-static void dsp_swi(void);
-static void dsp_tcc(void);
-static void dsp_wait(void);
-
-static void dsp_do_0(void);
-static void dsp_do_2(void);
-static void dsp_do_4(void);
-static void dsp_do_c(void);
-static void dsp_movec_reg(void);
-static void dsp_movec_aa(void);
-static void dsp_movec_ea(void);
-static void dsp_movec_imm(void);
-static void dsp_movep_0(void);
-static void dsp_movep_1(void);
-static void dsp_movep_2(void);
-static void dsp_rep_aa(void);
-static void dsp_rep_imm(void);
-static void dsp_rep_ea(void);
-static void dsp_rep_reg(void);
-
-/* Parallel moves */
-static void dsp_pm(void);
-static void dsp_pm_0(void);
-static void dsp_pm_1(void);
-static void dsp_pm_2(void);
-static void dsp_pm_4(void);
-static void dsp_pm_8(void);
-
-/* Instructions with parallel moves */
-static void dsp_abs(void);
-static void dsp_adc(void);
-static void dsp_add(void);
-static void dsp_addl(void);
-static void dsp_addr(void);
-static void dsp_and(void);
-static void dsp_asl(void);
-static void dsp_asr(void);
-static void dsp_clr(void);
-static void dsp_cmp(void);
-static void dsp_cmpm(void);
-static void dsp_eor(void);
-static void dsp_lsl(void);
-static void dsp_lsr(void);
-static void dsp_mac(void);
-static void dsp_macr(void);
-static void dsp_move(void);
-static void dsp_move_nopm(void);
-static void dsp_mpy(void);
-static void dsp_mpyr(void);
-static void dsp_neg(void);
-static void dsp_not(void);
-static void dsp_or(void);
-static void dsp_rnd(void);
-static void dsp_rol(void);
-static void dsp_ror(void);
-static void dsp_sbc(void);
-static void dsp_sub(void);
-static void dsp_subl(void);
-static void dsp_subr(void);
-static void dsp_tfr(void);
-static void dsp_tst(void);
-
-static dsp_emul_t opcodes8h[16]={
-	opcode8h_0,
-	opcode8h_1,
-	dsp_tcc,
-	dsp_tcc,
-	opcode8h_4,
-	dsp_movec,
-	opcode8h_6,
-	dsp_movem,
-	opcode8h_8,
-	opcode8h_8,
-	opcode8h_a,
-	opcode8h_b,
-	dsp_jmp,
-	dsp_jsr,
-	dsp_jcc,
-	dsp_jscc
-};
-
-static dsp_emul_t opcodes_0809[16]={
-	dsp_move_nopm,
-	dsp_move_nopm,
-	dsp_move_nopm,
-	dsp_move_nopm,
-
-	dsp_movep,
-	dsp_movep,
-	dsp_movep,
-	dsp_movep,
-
-	dsp_move_nopm,
-	dsp_move_nopm,
-	dsp_move_nopm,
-	dsp_move_nopm,
-
-	dsp_movep,
-	dsp_movep,
-	dsp_movep,
-	dsp_movep
-};
-
-static dsp_emul_t opcodes_0a[32]={
-	dsp_bclr,
-	dsp_bset,
-	dsp_bclr,
-	dsp_bset,
-	dsp_jclr,
-	dsp_jset,
-	dsp_jclr,
-	dsp_jset,
-
-	dsp_bclr,
-	dsp_bset,
-	dsp_bclr,
-	dsp_bset,
-	dsp_jclr,
-	dsp_jset,
-	dsp_jclr,
-	dsp_jset,
-
-	dsp_bclr,
-	dsp_bset,
-	dsp_bclr,
-	dsp_bset,
-	dsp_jclr,
-	dsp_jset,
-	dsp_jclr,
-	dsp_jset,
-
-	dsp_jclr,
-	dsp_jset,
-	dsp_bclr,
-	dsp_bset,
-	dsp_jmp,
-	dsp_jcc,
-	dsp_undefined,
-	dsp_undefined
-};
-
-static dsp_emul_t opcodes_0b[32]={
-	dsp_bchg,
-	dsp_btst,
-	dsp_bchg,
-	dsp_btst,
-	dsp_jsclr,
-	dsp_jsset,
-	dsp_jsclr,
-	dsp_jsset,
-
-	dsp_bchg,
-	dsp_btst,
-	dsp_bchg,
-	dsp_btst,
-	dsp_jsclr,
-	dsp_jsset,
-	dsp_jsclr,
-	dsp_jsset,
-
-	dsp_bchg,
-	dsp_btst,
-	dsp_bchg,
-	dsp_btst,
-	dsp_jsclr,
-	dsp_jsset,
-	dsp_jsclr,
-	dsp_jsset,
-
-	dsp_jsclr,
-	dsp_jsclr,
-	dsp_bchg,
-	dsp_btst,
-	dsp_jsr,
-	dsp_jscc,
-	dsp_undefined,
-	dsp_undefined
-};
-
-static dsp_emul_t opcodes_alu003f[64]={
-	/* 0x00 - 0x0f */
-	dsp_move,
-	dsp_tfr,
-	dsp_addr,
-	dsp_tst,
-	dsp_undefined,
-	dsp_cmp,
-	dsp_subr,
-	dsp_cmpm,
-	dsp_undefined,
-	dsp_tfr,
-	dsp_addr,
-	dsp_tst,
-	dsp_undefined,
-	dsp_cmp,
-	dsp_subr,
-	dsp_cmpm,
-
-	/* 0x10 - 0x1f */
-	dsp_add,
-	dsp_rnd,
-	dsp_addl,
-	dsp_clr,
-	dsp_sub,
-	dsp_undefined,
-	dsp_subl,
-	dsp_not,
-	dsp_add,
-	dsp_rnd,
-	dsp_addl,
-	dsp_clr,
-	dsp_sub,
-	dsp_undefined,
-	dsp_subl,
-	dsp_not,
-
-	/* 0x20 - 0x2f */
-	dsp_add,
-	dsp_adc,
-	dsp_asr,
-	dsp_lsr,
-	dsp_sub,
-	dsp_sbc,
-	dsp_abs,
-	dsp_ror,
-	dsp_add,
-	dsp_adc,
-	dsp_asr,
-	dsp_lsr,
-	dsp_sub,
-	dsp_sbc,
-	dsp_abs,
-	dsp_ror,
-
-	/* 0x30 - 0x3f */
-	dsp_add,
-	dsp_adc,
-	dsp_asl,
-	dsp_lsl,
-	dsp_sub,
-	dsp_sbc,
-	dsp_neg,
-	dsp_rol,
-	dsp_add,
-	dsp_adc,
-	dsp_asl,
-	dsp_lsl,
-	dsp_sub,
-	dsp_sbc,
-	dsp_neg,
-	dsp_rol
-};
-
-static dsp_emul_t opcodes_alu407f[16]={
-	dsp_add,
-	dsp_tfr,
-	dsp_or,
-	dsp_eor,
-	dsp_sub,
-	dsp_cmp,
-	dsp_and,
-	dsp_cmpm,
-	dsp_add,
-	dsp_tfr,
-	dsp_or,
-	dsp_eor,
-	dsp_sub,
-	dsp_cmp,
-	dsp_and,
-	dsp_cmpm
-};
-
-static dsp_emul_t opcodes_alu80ff[4]={
-	dsp_mpy,
-	dsp_mpyr,
-	dsp_mac,
-	dsp_macr
-};
-
-static dsp_emul_t opcodes_do[16]={
-	dsp_do_0,
-	dsp_undefined,
-	dsp_do_2,
-	dsp_undefined,
-
-	dsp_do_4,
-	dsp_undefined,
-	dsp_do_2,
-	dsp_undefined,
-
-	dsp_undefined,
-	dsp_undefined,
-	dsp_do_2,
-	dsp_undefined,
-
-	dsp_do_c,
-	dsp_undefined,
-	dsp_do_2,
-	dsp_undefined
-};
-
-static dsp_emul_t opcodes_movec[16]={
-	dsp_undefined,
-	dsp_undefined,
-	dsp_undefined,
-	dsp_undefined,
-
-	dsp_undefined,
-	dsp_undefined,
-	dsp_undefined,
-	dsp_movec_reg,
-
-	dsp_undefined,
-	dsp_movec_aa,
-	dsp_undefined,
-	dsp_movec_ea,
-
-	dsp_undefined,
-	dsp_movec_imm,
-	dsp_undefined,
-	dsp_movec_imm
-};
-
-static dsp_emul_t opcodes_movep[4]={
-	dsp_movep_0,
-	dsp_movep_1,
-	dsp_movep_2,
-	dsp_movep_2
-};
-
-static dsp_emul_t opcodes_rep[16]={
-	dsp_undefined,
-	dsp_rep_aa,
-	dsp_undefined,
-	dsp_rep_imm,
-
-	dsp_undefined,
-	dsp_rep_ea,
-	dsp_undefined,
-	dsp_rep_imm,
-
-	dsp_undefined,
-	dsp_undefined,
-	dsp_undefined,
-	dsp_rep_imm,
-
-	dsp_undefined,
-	dsp_rep_reg,
-	dsp_undefined,
-	dsp_rep_imm
-};
-
-static dsp_emul_t opcodes_parmove[16]={
-	dsp_pm_0,
-	dsp_pm_1,
-	dsp_pm_2,
-	dsp_pm_2,
-	dsp_pm_4,
-	dsp_pm_4,
-	dsp_pm_4,
-	dsp_pm_4,
-
-	dsp_pm_8,
-	dsp_pm_8,
-	dsp_pm_8,
-	dsp_pm_8,
-	dsp_pm_8,
-	dsp_pm_8,
-	dsp_pm_8,
-	dsp_pm_8
-};
-
-static int registers_tcc[16][2]={
-	{DSP_REG_B,DSP_REG_A},
-	{DSP_REG_A,DSP_REG_B},
-	{DSP_REG_NULL,DSP_REG_NULL},
-	{DSP_REG_NULL,DSP_REG_NULL},
-
-	{DSP_REG_NULL,DSP_REG_NULL},
-	{DSP_REG_NULL,DSP_REG_NULL},
-	{DSP_REG_NULL,DSP_REG_NULL},
-	{DSP_REG_NULL,DSP_REG_NULL},
-
-	{DSP_REG_X0,DSP_REG_A},
-	{DSP_REG_X0,DSP_REG_B},
-	{DSP_REG_Y0,DSP_REG_A},
-	{DSP_REG_Y0,DSP_REG_B},
-
-	{DSP_REG_X1,DSP_REG_A},
-	{DSP_REG_X1,DSP_REG_B},
-	{DSP_REG_Y1,DSP_REG_A},
-	{DSP_REG_Y1,DSP_REG_B}
-};
-
-static const char *registers_lmove[8]={
-	"a10",
-	"b10",
-	"x",
-	"y",
-	"a",
-	"b",
-	"ab",
-	"ba"
-};
-
-static int disasm_registers_lmove[8][2]={
-	{DSP_REG_A1,DSP_REG_A0},	/* A10 */
-	{DSP_REG_B1,DSP_REG_B0},	/* B10 */
-	{DSP_REG_X1,DSP_REG_X0},	/* X */
-	{DSP_REG_Y1,DSP_REG_Y0},	/* Y */
-	{DSP_REG_A,DSP_REG_A},		/* A */
-	{DSP_REG_B,DSP_REG_B},		/* B */
-	{DSP_REG_A,DSP_REG_B},		/* AB */
-	{DSP_REG_B,DSP_REG_A}		/* BA */
-};
-
-static const char *ea_names[9]={
-	"(r%d)-n%d",	/* 000xxx */
-	"(r%d)+n%d",	/* 001xxx */
-	"(r%d)-",		/* 010xxx */
-	"(r%d)+",		/* 011xxx */
-	"(r%d)",		/* 100xxx */
-	"(r%d+n%d)",	/* 101xxx */
-	"0x%04x",		/* 110000 */
-	"-(r%d)",		/* 111xxx */
-	"0x%06x"		/* 110100 */
-};
-
-static const char *cc_name[16]={
-	"cc",
-	"ge",
-	"ne",
-	"pl",
-	"nn",
-	"ec",
-	"lc",
-	"gt",
-	
-	"cs",
-	"lt",
-	"eq",
-	"mi",
-	"nr",
-	"es",
-	"ls",
-	"le"
-};
-
-static char parallelmove_name[64];
-
-void dsp56k_disasm(void)
+uint16_t dsp56k_disasm(dsp_trace_disasm_t mode, FILE *fp)
 {
-	Uint32 value;
+	uint32_t value;
 
-	if (prev_inst_pc == dsp_core->pc){
-		return;
+	if (mode == DSP_TRACE_MODE) {
+		isInDisasmMode = false;
+		if (prev_inst_pc == dsp_core.pc) {
+			if (!isLooping) {
+				fprintf(fp, "Looping on DSP instruction at PC = $%04x\n", prev_inst_pc);
+				isLooping = true;
+			}
+			return 0;
+		}
 	}
-	prev_inst_pc = dsp_core->pc;
+	else {
+		isInDisasmMode = true;
+	}
 
-	cur_inst = read_memory(dsp_core->pc);
+	prev_inst_pc = dsp_core.pc;
+	isLooping = false;
+
+	cur_inst = read_memory(dsp_core.pc);
+	disasm_cur_inst_len = 1;
 
 	strcpy(parallelmove_name, "");
 
-	value = (cur_inst >> 16) & BITMASK(8);
-	if ((value < 0x10) && ((cur_inst & 0xfe4000) != 0x080000)) {
+	if (cur_inst < 0x100000) {
+		value = (cur_inst >> 11) & (BITMASK(6) << 3);
+		value += (cur_inst >> 5) & BITMASK(3);
 		opcodes8h[value]();
 	} else {
 		dsp_pm();
-		value = cur_inst & BITMASK(8);
-		if (value < 0x40) {
-			opcodes_alu003f[value]();
-		} else if (value < 0x80) {
-			value &= BITMASK(4);
-			opcodes_alu407f[value]();
-		} else {
-			value &= BITMASK(2);
-			opcodes_alu80ff[value]();
-		}
+		snprintf(str_instr, sizeof(str_instr), "%-16s %s", opcodes_alu[cur_inst & BITMASK(8)], parallelmove_name);
 	}
+	return disasm_cur_inst_len;
 }
 
-void dsp56k_disasm_force_reg_changed(int num_dsp_reg)
+/**
+ * dsp56k_getInstrText : return the disasembled instructions
+ */
+const char* dsp56k_getInstructionText(void)
 {
-	registers_changed[num_dsp_reg]=1;
+	const int len = 50;
+
+	if (isLooping) {
+		*str_instr2 = 0;
+	}
+	if (disasm_cur_inst_len == 1) {
+		snprintf(str_instr2, sizeof(str_instr2), "p:%04x  %06x         (%02d cyc)  %-*s\n", prev_inst_pc, cur_inst, dsp_core.instr_cycle, len, str_instr);
+	} else {
+		snprintf(str_instr2, sizeof(str_instr2), "p:%04x  %06x %06x  (%02d cyc)  %-*s\n", prev_inst_pc, cur_inst, read_memory(prev_inst_pc + 1), dsp_core.instr_cycle, len, str_instr);
+	}
+
+	return str_instr2;
 }
 
-static Uint32 read_memory(Uint32 currPc)
+static void dsp_pm_class2(void) {
+	dsp_pm();
+	snprintf(str_instr, sizeof(str_instr), "%-16s %s", opcodes_alu[cur_inst & BITMASK(8)], parallelmove_name);
+}
+
+static uint32_t read_memory(uint32_t currPc)
 {
-	Uint32 value;
+	uint32_t value;
 
 	if (currPc<0x200) {
-		value = dsp_core->ramint[DSP_SPACE_P][currPc];
+		value = dsp_core.ramint[DSP_SPACE_P][currPc];
 	} else {
-		value = dsp_core->ram[DSP_SPACE_P][currPc & (DSP_RAMSIZE-1)];
+		value = dsp_core.ramext[currPc & (DSP_RAMSIZE-1)];
 	}
 
 	return value & BITMASK(24);
@@ -731,7 +584,7 @@ static Uint32 read_memory(Uint32 currPc)
  *	Conditions code calculation
  **********************************/
 
-static void dsp_calc_cc(Uint32 cc_mode, char *dest)
+static void dsp_calc_cc(uint32_t cc_mode, char *dest)
 {
 	strcpy(dest, cc_name[cc_mode & BITMASK(4)]);
 }
@@ -740,7 +593,7 @@ static void dsp_calc_cc(Uint32 cc_mode, char *dest)
  *	Effective address calculation
  **********************************/
 
-static int dsp_calc_ea(Uint32 ea_mode, char *dest)
+static int dsp_calc_ea(uint32_t ea_mode, char *dest, unsigned dest_size)
 {
 	int value, retour, numreg;
 
@@ -750,46 +603,42 @@ static int dsp_calc_ea(Uint32 ea_mode, char *dest)
 	switch (value) {
 		case 0:
 			/* (Rx)-Nx */
-			sprintf(dest, ea_names[value], numreg, numreg);
-			registers_changed[DSP_REG_R0+numreg]=1;
+			snprintf(dest, dest_size, ea_names[value], numreg, numreg);
 			break;
 		case 1:
 			/* (Rx)+Nx */
-			sprintf(dest, ea_names[value], numreg, numreg);
-			registers_changed[DSP_REG_R0+numreg]=1;
+			snprintf(dest, dest_size, ea_names[value], numreg, numreg);
 			break;
 		case 5:
 			/* (Rx+Nx) */
-			sprintf(dest, ea_names[value], numreg, numreg);
+			snprintf(dest, dest_size, ea_names[value], numreg, numreg);
 			break;
 		case 2:
 			/* (Rx)- */
-			sprintf(dest, ea_names[value], numreg);
-			registers_changed[DSP_REG_R0+numreg]=1;
+			snprintf(dest, dest_size, ea_names[value], numreg);
 			break;
 		case 3:
 			/* (Rx)+ */
-			sprintf(dest, ea_names[value], numreg);
-			registers_changed[DSP_REG_R0+numreg]=1;
+			snprintf(dest, dest_size, ea_names[value], numreg);
 			break;
 		case 4:
 			/* (Rx) */
-			sprintf(dest, ea_names[value], numreg);
+			snprintf(dest, dest_size, ea_names[value], numreg);
 			break;
 		case 7:
 			/* -(Rx) */
-			sprintf(dest, ea_names[value], numreg);
-			registers_changed[DSP_REG_R0+numreg]=1;
+			snprintf(dest, dest_size, ea_names[value], numreg);
 			break;
 		case 6:
+			disasm_cur_inst_len++;
 			switch ((ea_mode >> 2) & 1) {
 				case 0:
 					/* Absolute address */
-					sprintf(dest, ea_names[value], read_memory(dsp_core->pc+1));
+					snprintf(dest, dest_size, ea_names[value], read_memory(dsp_core.pc+1));
 					break;
 				case 1:
 					/* Immediate value */
-					sprintf(dest, ea_names[8], read_memory(dsp_core->pc+1));
+					snprintf(dest, dest_size, ea_names[8], read_memory(dsp_core.pc+1));
 					retour = 1;
 					break;
 			}
@@ -800,110 +649,38 @@ static int dsp_calc_ea(Uint32 ea_mode, char *dest)
 
 static void opcode8h_0(void)
 {
-	Uint32 value;
-
-	if (cur_inst <= 0x00008c) {
-		switch(cur_inst) {
-			case 0x000000:
-				dsp_nop();
-				break;
-			case 0x000004:
-				dsp_rti();
-				break;
-			case 0x000005:
-				dsp_illegal();
-				break;
-			case 0x000006:
-				dsp_swi();
-				break;
-			case 0x00000c:
-				dsp_rts();
-				break;
-			case 0x000084:
-				dsp_reset();
-				break;
-			case 0x000086:
-				dsp_wait();
-				break;
-			case 0x000087:
-				dsp_stop();
-				break;
-			case 0x00008c:
-				dsp_enddo();
-				break;
-		}
-	} else {
-		value = cur_inst & 0xf8;
-		switch (value) {
-			case 0x0000b8:
-				dsp_andi();
-				break;
-			case 0x0000f8:
-				dsp_ori();
-				break;
-		}
-	}
-}
-
-static void opcode8h_1(void)
-{
-	switch(cur_inst & 0xfff8c7) {
-		case 0x018040:
-			dsp_div();
+	switch(cur_inst) {
+		case 0x000000:
+			dsp_nop();
 			break;
-		case 0x01c805:
-			dsp_norm();
+		case 0x000004:
+			dsp_rti();
+			break;
+		case 0x000005:
+			dsp_illegal();
+			break;
+		case 0x000006:
+			dsp_swi();
+			break;
+		case 0x00000c:
+			dsp_rts();
+			break;
+		case 0x000084:
+			dsp_reset();
+			break;
+		case 0x000086:
+			dsp_wait();
+			break;
+		case 0x000087:
+			dsp_stop();
+			break;
+		case 0x00008c:
+			dsp_enddo();
+			break;
+		default:
+			dsp_undefined();
 			break;
 	}
-}
-
-static void opcode8h_4(void)
-{
-	switch((cur_inst>>5) & BITMASK(3)) {
-		case 0:
-			dsp_lua();
-			break;
-		case 5:
-			dsp_movec();
-			break;
-	}
-}
-
-static void opcode8h_6(void)
-{
-	if (cur_inst & (1<<5)) {
-		dsp_rep();
-	} else {
-		dsp_do();
-	}
-}
-
-static void opcode8h_8(void)
-{
-	Uint32 value;
-
-	value = (cur_inst >> 12) & BITMASK(4);
-	opcodes_0809[value]();
-}
-
-static void opcode8h_a(void)
-{
-	Uint32 value;
-	
-	value = (cur_inst >> 11) & (BITMASK(2)<<3);
-	value |= (cur_inst >> 5) & BITMASK(3);
-
-	opcodes_0a[value]();
-}
-
-static void opcode8h_b(void)
-{
-	Uint32 value;
-	
-	value = (cur_inst >> 11) & (BITMASK(2)<<3);
-	value |= (cur_inst >> 5) & BITMASK(3);
-
-	opcodes_0b[value]();
 }
 
 /**********************************
@@ -912,244 +689,323 @@ static void opcode8h_b(void)
 
 static void dsp_undefined(void)
 {
-	fprintf(stderr,"Dsp: 0x%04x: 0x%06x unknown instruction\n",dsp_core->pc, cur_inst);
+	/* In Disasm mode, display dc instruction_opcode */
+	if (isInDisasmMode)
+		snprintf(str_instr, sizeof(str_instr), "dc $%06x", cur_inst);
+	/* In trace mode, display unknown instruction */
+	else
+		snprintf(str_instr, sizeof(str_instr), "$%06x unknown instruction", cur_inst);
 }
 
 static void dsp_andi(void)
 {
-	const char *regname;
-
 	switch(cur_inst & BITMASK(2)) {
 		case 0:
-			regname="mr";
-			registers_changed[DSP_REG_SR]=1;
+			snprintf(str_instr, sizeof(str_instr), "andi #$%02x,mr", (cur_inst>>8) & BITMASK(8));
 			break;
 		case 1:
-			regname="ccr";
-			registers_changed[DSP_REG_SR]=1;
+			snprintf(str_instr, sizeof(str_instr), "andi #$%02x,ccr", (cur_inst>>8) & BITMASK(8));
 			break;
 		case 2:
-			regname="omr";
-			registers_changed[DSP_REG_OMR]=1;
+			snprintf(str_instr, sizeof(str_instr), "andi #$%02x,omr", (cur_inst>>8) & BITMASK(8));
 			break;
 		default:
-			regname="???";
 			break;
 	}
-
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: andi #0x%02x,%s\n",
-		dsp_core->pc,
-		(cur_inst>>8) & BITMASK(8),
-		regname
-	);
 }
 
-static void dsp_bchg(void)
+static void dsp_bchg_aa(void)
 {
-	char name[18], addr_name[16];
-	Uint32 memspace, value, numbit;
-	
+	/* bchg #n,x:aa */
+	/* bchg #n,y:aa */
+	char name[16];
+	uint32_t memspace, value, numbit;
+
 	memspace = (cur_inst>>6) & 1;
 	value = (cur_inst>>8) & BITMASK(6);
 	numbit = cur_inst & BITMASK(5);
 
-	switch((cur_inst>>14) & BITMASK(2)) {
-		case 0:
-			/* bchg #n,x:aa */
-			/* bchg #n,y:aa */
-			if (memspace) {
-				sprintf(name,"y:0x%04x",value);
-			} else {
-				sprintf(name,"x:0x%04x",value);
-			}
-			break;
-		case 1:
-			/* bchg #n,x:ea */
-			/* bchg #n,y:ea */
-			dsp_calc_ea(value, addr_name);
-			if (memspace) {
-				sprintf(name,"y:%s",addr_name);
-			} else {
-				sprintf(name,"x:%s",addr_name);
-			}
-			break;
-		case 2:
-			/* bchg #n,x:pp */
-			/* bchg #n,y:pp */
-			if (memspace) {
-				sprintf(name,"y:0x%04x",value+0xffc0);
-			} else {
-				sprintf(name,"x:0x%04x",value+0xffc0);
-			}
-			break;
-		case 3:
-			/* bchg #n,R */
-			sprintf(name,"%s",registers_name[value]);
-			registers_changed[value]=1;
-			break;
+	if (memspace) {
+		snprintf(name, sizeof(name), "y:$%04x", value);
+	} else {
+		snprintf(name, sizeof(name), "x:$%04x", value);
 	}
 
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: bchg #%d,%s\n",dsp_core->pc, numbit, name);
+	snprintf(str_instr, sizeof(str_instr), "bchg #%d,%s", numbit, name);
 }
 
-static void dsp_bclr(void)
+static void dsp_bchg_ea(void)
 {
+	/* bchg #n,x:ea */
+	/* bchg #n,y:ea */
 	char name[18], addr_name[16];
-	Uint32 memspace, value, numbit;
-	
+	uint32_t memspace, value, numbit;
+
 	memspace = (cur_inst>>6) & 1;
 	value = (cur_inst>>8) & BITMASK(6);
 	numbit = cur_inst & BITMASK(5);
 
-	switch((cur_inst>>14) & BITMASK(2)) {
-		case 0:
-			/* bclr #n,x:aa */
-			/* bclr #n,y:aa */
-			if (memspace) {
-				sprintf(name,"y:0x%04x",value);
-			} else {
-				sprintf(name,"x:0x%04x",value);
-			}
-			break;
-		case 1:
-			/* bclr #n,x:ea */
-			/* bclr #n,y:ea */
-			dsp_calc_ea(value, addr_name);
-			if (memspace) {
-				sprintf(name,"y:%s",addr_name);
-			} else {
-				sprintf(name,"x:%s",addr_name);
-			}
-			break;
-		case 2:
-			/* bclr #n,x:pp */
-			/* bclr #n,y:pp */
-			if (memspace) {
-				sprintf(name,"y:0x%04x",value+0xffc0);
-			} else {
-				sprintf(name,"x:0x%04x",value+0xffc0);
-			}
-			break;
-		case 3:
-			/* bclr #n,R */
-			sprintf(name,"%s",registers_name[value]);
-			registers_changed[value]=1;
-			break;
+	dsp_calc_ea(value, addr_name, sizeof(addr_name));
+	if (memspace) {
+		snprintf(name, sizeof(name), "y:%.12s", addr_name);
+	} else {
+		snprintf(name, sizeof(name), "x:%.12s", addr_name);
 	}
 
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: bclr #%d,%s\n",dsp_core->pc, numbit, name);
+	snprintf(str_instr, sizeof(str_instr), "bchg #%d,%s", numbit, name);
 }
 
-static void dsp_bset(void)
+static void dsp_bchg_pp(void)
 {
-	char name[18], addr_name[16];
-	Uint32 memspace, value, numbit;
-	
+	/* bchg #n,x:pp */
+	/* bchg #n,y:pp */
+	char name[16];
+	uint32_t memspace, value, numbit;
+
 	memspace = (cur_inst>>6) & 1;
 	value = (cur_inst>>8) & BITMASK(6);
 	numbit = cur_inst & BITMASK(5);
 
-	switch((cur_inst>>14) & BITMASK(2)) {
-		case 0:
-			/* bset #n,x:aa */
-			/* bset #n,y:aa */
-			if (memspace) {
-				sprintf(name,"y:0x%04x",value);
-			} else {
-				sprintf(name,"x:0x%04x",value);
-			}
-			break;
-		case 1:
-			/* bset #n,x:ea */
-			/* bset #n,y:ea */
-			dsp_calc_ea(value, addr_name);
-			if (memspace) {
-				sprintf(name,"y:%s",addr_name);
-			} else {
-				sprintf(name,"x:%s",addr_name);
-			}
-			break;
-		case 2:
-			/* bset #n,x:pp */
-			/* bset #n,y:pp */
-			if (memspace) {
-				sprintf(name,"y:0x%04x",value+0xffc0);
-			} else {
-				sprintf(name,"x:0x%04x",value+0xffc0);
-			}
-			break;
-		case 3:
-			/* bset #n,R */
-			sprintf(name,"%s",registers_name[value]);
-			registers_changed[value]=1;
-			break;
+	if (memspace) {
+		snprintf(name, sizeof(name), "y:$%04x", value+0xffc0);
+	} else {
+		snprintf(name, sizeof(name), "x:$%04x", value+0xffc0);
 	}
 
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: bset #%d,%s\n",dsp_core->pc, numbit, name);
+	snprintf(str_instr, sizeof(str_instr), "bchg #%d,%s", numbit, name);
 }
 
-static void dsp_btst(void)
+static void dsp_bchg_reg(void)
 {
-	char name[18], addr_name[16];
-	Uint32 memspace, value, numbit;
-	
+	/* bchg #n,R */
+	uint32_t value, numbit;
+
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	snprintf(str_instr, sizeof(str_instr), "bchg #%d,%s", numbit, registers_name[value]);
+}
+
+static void dsp_bclr_aa(void)
+{
+	/* bclr #n,x:aa */
+	/* bclr #n,y:aa */
+	char name[16];
+	uint32_t memspace, value, numbit;
+
 	memspace = (cur_inst>>6) & 1;
 	value = (cur_inst>>8) & BITMASK(6);
 	numbit = cur_inst & BITMASK(5);
 
-	switch((cur_inst>>14) & BITMASK(2)) {
-		case 0:
-			/* btst #n,x:aa */
-			/* btst #n,y:aa */
-			if (memspace) {
-				sprintf(name,"y:0x%04x",value);
-			} else {
-				sprintf(name,"x:0x%04x",value);
-			}
-			break;
-		case 1:
-			/* btst #n,x:ea */
-			/* btst #n,y:ea */
-			dsp_calc_ea(value, addr_name);
-			if (memspace) {
-				sprintf(name,"y:%s",addr_name);
-			} else {
-				sprintf(name,"x:%s",addr_name);
-			}
-			break;
-		case 2:
-			/* btst #n,x:pp */
-			/* btst #n,y:pp */
-			if (memspace) {
-				sprintf(name,"y:0x%04x",value+0xffc0);
-			} else {
-				sprintf(name,"x:0x%04x",value+0xffc0);
-			}
-			break;
-		case 3:
-			/* btst #n,R */
-			sprintf(name,"%s",registers_name[value]);
-			registers_changed[value]=1;
-			break;
+	if (memspace) {
+		snprintf(name, sizeof(name), "y:$%04x", value);
+	} else {
+		snprintf(name, sizeof(name), "x:$%04x", value);
 	}
 
-	registers_changed[DSP_REG_SR]=1;
+	snprintf(str_instr, sizeof(str_instr), "bclr #%d,%s", numbit, name);
+}
 
-	fprintf(stderr,"Dsp: 0x%04x: btst #%d,%s\n",dsp_core->pc, numbit, name);
+static void dsp_bclr_ea(void)
+{
+	/* bclr #n,x:ea */
+	/* bclr #n,y:ea */
+	char name[18], addr_name[16];
+	uint32_t memspace, value, numbit;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	dsp_calc_ea(value, addr_name, sizeof(addr_name));
+	if (memspace) {
+		snprintf(name, sizeof(name), "y:%.12s", addr_name);
+	} else {
+		snprintf(name, sizeof(name), "x:%.12s", addr_name);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "bclr #%d,%s", numbit, name);
+}
+
+static void dsp_bclr_pp(void)
+{
+	/* bclr #n,x:pp */
+	/* bclr #n,y:pp */
+	char name[16];
+	uint32_t memspace, value, numbit;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	if (memspace) {
+		snprintf(name, sizeof(name), "y:$%04x", value+0xffc0);
+	} else {
+		snprintf(name, sizeof(name), "x:$%04x", value+0xffc0);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "bclr #%d,%s", numbit, name);
+}
+
+static void dsp_bclr_reg(void)
+{
+	/* bclr #n,R */
+	uint32_t value, numbit;
+
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	snprintf(str_instr, sizeof(str_instr), "bclr #%d,%s", numbit, registers_name[value]);
+}
+
+static void dsp_bset_aa(void)
+{
+	/* bset #n,x:aa */
+	/* bset #n,y:aa */
+	char name[16];
+	uint32_t memspace, value, numbit;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	if (memspace) {
+		snprintf(name, sizeof(name), "y:$%04x", value);
+	} else {
+		snprintf(name, sizeof(name), "x:$%04x", value);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "bset #%d,%s", numbit, name);
+}
+
+static void dsp_bset_ea(void)
+{
+	/* bset #n,x:ea */
+	/* bset #n,y:ea */
+	char name[18], addr_name[16];
+	uint32_t memspace, value, numbit;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	dsp_calc_ea(value, addr_name, sizeof(addr_name));
+	if (memspace) {
+		snprintf(name, sizeof(name), "y:%.12s", addr_name);
+	} else {
+		snprintf(name, sizeof(name), "x:%.12s", addr_name);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "bset #%d,%s", numbit, name);
+}
+
+static void dsp_bset_pp(void)
+{
+	/* bset #n,x:pp */
+	/* bset #n,y:pp */
+	char name[16];
+	uint32_t memspace, value, numbit;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	if (memspace) {
+		snprintf(name, sizeof(name), "y:$%04x", value+0xffc0);
+	} else {
+		snprintf(name, sizeof(name), "x:$%04x", value+0xffc0);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "bset #%d,%s", numbit, name);
+}
+
+static void dsp_bset_reg(void)
+{
+	/* bset #n,R */
+	uint32_t value, numbit;
+
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	snprintf(str_instr, sizeof(str_instr), "bset #%d,%s", numbit, registers_name[value]);
+}
+
+static void dsp_btst_aa(void)
+{
+	/* btst #n,x:aa */
+	/* btst #n,y:aa */
+	char name[16];
+	uint32_t memspace, value, numbit;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	if (memspace) {
+		snprintf(name, sizeof(name), "y:$%04x", value);
+	} else {
+		snprintf(name, sizeof(name), "x:$%04x", value);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "btst #%d,%s", numbit, name);
+}
+
+static void dsp_btst_ea(void)
+{
+	/* btst #n,x:ea */
+	/* btst #n,y:ea */
+	char name[18], addr_name[16];
+	uint32_t memspace, value, numbit;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	dsp_calc_ea(value, addr_name, sizeof(addr_name));
+	if (memspace) {
+		snprintf(name, sizeof(name), "y:%.12s", addr_name);
+	} else {
+		snprintf(name, sizeof(name), "x:%.12s", addr_name);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "btst #%d,%s", numbit, name);
+}
+
+static void dsp_btst_pp(void)
+{
+	/* btst #n,x:pp */
+	/* btst #n,y:pp */
+	char name[16];
+	uint32_t memspace, value, numbit;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	if (memspace) {
+		snprintf(name, sizeof(name), "y:$%04x", value+0xffc0);
+	} else {
+		snprintf(name, sizeof(name), "x:$%04x", value+0xffc0);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "btst #%d,%s", numbit, name);
+}
+
+static void dsp_btst_reg(void)
+{
+	/* btst #n,R */
+	uint32_t value, numbit;
+
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	snprintf(str_instr, sizeof(str_instr), "btst #%d,%s", numbit, registers_name[value]);
 }
 
 static void dsp_div(void)
 {
-	Uint32 srcreg=DSP_REG_NULL, destreg;
-	
+	uint32_t srcreg=DSP_REG_NULL, destreg;
+
 	switch((cur_inst>>4) & BITMASK(2)) {
 		case 0:
 			srcreg = DSP_REG_X0;
@@ -1165,371 +1021,541 @@ static void dsp_div(void)
 				break;
 	}
 	destreg = DSP_REG_A+((cur_inst>>3) & 1);
-	registers_changed[destreg]=1;
-	registers_changed[DSP_REG_SR]=1;
 
-	fprintf(stderr,"Dsp: 0x%04x: div %s,%s\n",dsp_core->pc, registers_name[srcreg],registers_name[destreg]);
+	snprintf(str_instr, sizeof(str_instr), "div %s,%s", registers_name[srcreg], registers_name[destreg]);
 }
 
-static void dsp_do(void)
-{
-	Uint32 value;
-
-	value = (cur_inst>>12) & (BITMASK(2)<<2);
-	value |= (cur_inst>>6) & 1<<1;
-	value |= (cur_inst>>5) & 1;
-
-	opcodes_do[value]();
-	
-	registers_changed[DSP_REG_LA]=1;
-	registers_changed[DSP_REG_LC]=1;
-	registers_changed[DSP_REG_SR]=1;
-}
-
-static void dsp_do_0(void)
+static void dsp_do_aa(void)
 {
 	char name[16];
 
+	disasm_cur_inst_len++;
+
 	if (cur_inst & (1<<6)) {
-		sprintf(name, "y:0x%04x", (cur_inst>>8) & BITMASK(6));
+		snprintf(name, sizeof(name), "y:$%04x", (cur_inst>>8) & BITMASK(6));
 	} else {
-		sprintf(name, "x:0x%04x", (cur_inst>>8) & BITMASK(6));
+		snprintf(name, sizeof(name), "x:$%04x", (cur_inst>>8) & BITMASK(6));
 	}
 
-	fprintf(stderr,"Dsp: 0x%04x: do %s,p:0x%04x\n",
-		dsp_core->pc,
+	snprintf(str_instr, sizeof(str_instr), "do %s,p:$%04x",
 		name,
-		read_memory(dsp_core->pc+1)
+		read_memory(dsp_core.pc+1)
 	);
 }
 
-static void dsp_do_2(void)
+static void dsp_do_imm(void)
 {
-	fprintf(stderr,"Dsp: 0x%04x: do #0x%04x,p:0x%04x\n",
-		dsp_core->pc,
+	disasm_cur_inst_len++;
+
+	snprintf(str_instr, sizeof(str_instr), "do #$%04x,p:$%04x",
 		((cur_inst>>8) & BITMASK(8))|((cur_inst & BITMASK(4))<<8),
-		read_memory(dsp_core->pc+1)
+		read_memory(dsp_core.pc+1)
 	);
 }
 
-static void dsp_do_4(void)
+static void dsp_do_ea(void)
 {
 	char addr_name[16], name[18];
-	Uint32 ea_mode;
-	
+	uint32_t ea_mode;
+
+	disasm_cur_inst_len++;
+
 	ea_mode = (cur_inst>>8) & BITMASK(6);
-	dsp_calc_ea(ea_mode, addr_name);
+	dsp_calc_ea(ea_mode, addr_name, sizeof(addr_name));
 
 	if (cur_inst & (1<<6)) {
-		sprintf(name, "y:%s", addr_name);
+		snprintf(name, sizeof(name), "y:%.12s", addr_name);
 	} else {
-		sprintf(name, "x:%s", addr_name);
+		snprintf(name, sizeof(name), "x:%.12s", addr_name);
 	}
 
-	fprintf(stderr,"Dsp: 0x%04x: do %s,p:0x%04x\n", 
-		dsp_core->pc,
+	snprintf(str_instr, sizeof(str_instr), "do %s,p:$%04x",
 		name,
-		read_memory(dsp_core->pc+1)
+		read_memory(dsp_core.pc+1)
 	);
 }
 
-static void dsp_do_c(void)
+static void dsp_do_reg(void)
 {
-	fprintf(stderr,"Dsp: 0x%04x: do %s,p:0x%04x\n",
-		dsp_core->pc,
+	disasm_cur_inst_len++;
+
+	snprintf(str_instr, sizeof(str_instr), "do %s,p:$%04x",
 		registers_name[(cur_inst>>8) & BITMASK(6)],
-		read_memory(dsp_core->pc+1)
+		read_memory(dsp_core.pc+1)
 	);
 }
 
 static void dsp_enddo(void)
 {
-	fprintf(stderr,"Dsp: 0x%04x: enddo\n",dsp_core->pc);
+	snprintf(str_instr, sizeof(str_instr), "enddo");
 }
 
 static void dsp_illegal(void)
 {
-	fprintf(stderr,"Dsp: 0x%04x: illegal\n",dsp_core->pc);
+	snprintf(str_instr, sizeof(str_instr), "illegal");
 }
 
-static void dsp_jcc(void)
-{
-	char cond_name[18], addr_name[16];
-	Uint32 cc_code=0;
-	
-	switch((cur_inst >> 16) & BITMASK(8)) {
-		case 0x0a:
-			dsp_calc_ea((cur_inst >>8) & BITMASK(6), addr_name);
-			cc_code=cur_inst & BITMASK(4);
-			break;
-		case 0x0e:
-			sprintf(addr_name, "0x%04x", cur_inst & BITMASK(12));
-			cc_code=(cur_inst>>12) & BITMASK(4);
-			break;
-	}
-	dsp_calc_cc(cc_code, cond_name);	
-
-	fprintf(stderr,"Dsp: 0x%04x: j%s p:%s\n",dsp_core->pc, cond_name, addr_name);
-}
-
-static void dsp_jclr(void)
-{
-	char srcname[18], addr_name[16];
-	Uint32 memspace, value, numbit;
-	
-	memspace = (cur_inst>>6) & 1;
-	value = (cur_inst>>8) & BITMASK(6);
-	numbit = cur_inst & BITMASK(5);
-
-	switch((cur_inst>>14) & BITMASK(2)) {
-		case 0:
-			/* jclr #n,x:aa,p:xx */
-			/* jclr #n,y:aa,p:xx */
-			if (memspace) {
-				sprintf(srcname, "y:0x%04x", value);
-			} else {
-				sprintf(srcname, "x:0x%04x", value);
-			}
-			break;
-		case 1:
-			/* jclr #n,x:ea,p:xx */
-			/* jclr #n,y:ea,p:xx */
-			dsp_calc_ea(value, addr_name);
-			if (memspace) {
-				sprintf(srcname, "y:%s", addr_name);
-			} else {
-				sprintf(srcname, "x:%s", addr_name);
-			}
-			break;
-		case 2:
-			/* jclr #n,x:pp,p:xx */
-			/* jclr #n,y:pp,p:xx */
-			value += 0xffc0;
-			if (memspace) {
-				sprintf(srcname, "y:0x%04x", value);
-			} else {
-				sprintf(srcname, "x:0x%04x", value);
-			}
-			break;
-		case 3:
-			/* jclr #n,R,p:xx */
-			strcpy(srcname, registers_name[value]);
-			break;
-	}
-
-	fprintf(stderr,"Dsp: 0x%04x: jclr #%d,%s,p:0x%04x\n",
-		dsp_core->pc,
-		numbit,
-		srcname,
-		read_memory(dsp_core->pc+1)
-	);
-}
-
-static void dsp_jmp(void)
-{
-	char dstname[16];
-
-	switch((cur_inst >> 16) & BITMASK(8)) {
-		case 0x0a:
-			dsp_calc_ea((cur_inst >>8) & BITMASK(6), dstname);
-			break;
-		case 0x0c:
-			sprintf(dstname, "0x%04x", cur_inst & BITMASK(12));
-			break;
-	}
-
-	fprintf(stderr,"Dsp: 0x%04x: jmp p:%s\n",dsp_core->pc, dstname);
-}
-
-static void dsp_jscc(void)
+static void dsp_jcc_ea(void)
 {
 	char cond_name[16], addr_name[16];
-	Uint32 cc_code=0;
-	
-	switch((cur_inst >> 16) & BITMASK(8)) {
-		case 0x0b:
-			dsp_calc_ea((cur_inst >>8) & BITMASK(6), addr_name);
-			cc_code=cur_inst & BITMASK(4);
-			break;
-		case 0x0f:
-			sprintf(addr_name, "0x%04x", cur_inst & BITMASK(12));
-			cc_code=(cur_inst>>12) & BITMASK(4);
-			break;
-	}
-	dsp_calc_cc(cc_code, cond_name);	
+	uint32_t cc_code=0;
 
-	fprintf(stderr,"Dsp: 0x%04x: js%s p:%s\n",dsp_core->pc, cond_name, addr_name);
+	dsp_calc_ea((cur_inst >>8) & BITMASK(6), addr_name, sizeof(addr_name));
+	cc_code=cur_inst & BITMASK(4);
+	dsp_calc_cc(cc_code, cond_name);
+
+	snprintf(str_instr, sizeof(str_instr), "j%s p:%s", cond_name, addr_name);
 }
-	
-static void dsp_jsclr(void)
+
+static void dsp_jcc_imm(void)
 {
-	char srcname[18], addr_name[16];
-	Uint32 memspace, value, numbit;
-	
+	char cond_name[16], addr_name[16];
+	uint32_t cc_code=0;
+
+	snprintf(addr_name, sizeof(addr_name), "$%04x", cur_inst & BITMASK(12));
+	cc_code=(cur_inst>>12) & BITMASK(4);
+	dsp_calc_cc(cc_code, cond_name);
+
+	snprintf(str_instr, sizeof(str_instr), "j%s p:%s", cond_name, addr_name);
+}
+
+static void dsp_jclr_aa(void)
+{
+	/* jclr #n,x:aa,p:xx */
+	/* jclr #n,y:aa,p:xx */
+	char srcname[16];
+	uint32_t memspace, value, numbit;
+
+	disasm_cur_inst_len++;
+
 	memspace = (cur_inst>>6) & 1;
 	value = (cur_inst>>8) & BITMASK(6);
 	numbit = cur_inst & BITMASK(5);
 
-	switch((cur_inst>>14) & BITMASK(2)) {
-		case 0:
-			/* jsclr #n,x:aa,p:xx */
-			/* jsclr #n,y:aa,p:xx */
-			if (memspace) {
-				sprintf(srcname, "y:0x%04x", value);
-			} else {
-				sprintf(srcname, "x:0x%04x", value);
-			}
-			break;
-		case 1:
-			/* jsclr #n,x:ea,p:xx */
-			/* jsclr #n,y:ea,p:xx */
-			dsp_calc_ea(value, addr_name);
-			if (memspace) {
-				sprintf(srcname, "y:%s", addr_name);
-			} else {
-				sprintf(srcname, "x:%s", addr_name);
-			}
-			break;
-		case 2:
-			/* jsclr #n,x:pp,p:xx */
-			/* jsclr #n,y:pp,p:xx */
-			value += 0xffc0;
-			if (memspace) {
-				sprintf(srcname, "y:0x%04x", value);
-			} else {
-				sprintf(srcname, "x:0x%04x", value);
-			}
-			break;
-		case 3:
-			/* jsclr #n,R,p:xx */
-			strcpy(srcname, registers_name[value]);
-			break;
+	if (memspace) {
+		snprintf(srcname, sizeof(srcname), "y:$%04x", value);
+	} else {
+		snprintf(srcname, sizeof(srcname), "x:$%04x", value);
 	}
 
-	fprintf(stderr,"Dsp: 0x%04x: jsclr #%d,%s,p:0x%04x\n",
-		dsp_core->pc,
+	snprintf(str_instr, sizeof(str_instr), "jclr #%d,%s,p:$%04x",
 		numbit,
 		srcname,
-		read_memory(dsp_core->pc+1)
+		read_memory(dsp_core.pc+1)
 	);
 }
 
-static void dsp_jset(void)
+static void dsp_jclr_ea(void)
 {
+	/* jclr #n,x:ea,p:xx */
+	/* jclr #n,y:ea,p:xx */
 	char srcname[18], addr_name[16];
-	Uint32 memspace, value, numbit;
-	
+	uint32_t memspace, value, numbit;
+
+	disasm_cur_inst_len++;
+
 	memspace = (cur_inst>>6) & 1;
 	value = (cur_inst>>8) & BITMASK(6);
 	numbit = cur_inst & BITMASK(5);
 
-	switch((cur_inst>>14) & BITMASK(2)) {
-		case 0:
-			/* jset #n,x:aa,p:xx */
-			/* jset #n,y:aa,p:xx */
-			if (memspace) {
-				sprintf(srcname, "y:0x%04x", value);
-			} else {
-				sprintf(srcname, "x:0x%04x", value);
-			}
-			break;
-		case 1:
-			/* jset #n,x:ea,p:xx */
-			/* jset #n,y:ea,p:xx */
-			dsp_calc_ea(value, addr_name);
-			if (memspace) {
-				sprintf(srcname, "y:%s", addr_name);
-			} else {
-				sprintf(srcname, "x:%s", addr_name);
-			}
-			break;
-		case 2:
-			/* jset #n,x:pp,p:xx */
-			/* jset #n,y:pp,p:xx */
-			value += 0xffc0;
-			if (memspace) {
-				sprintf(srcname, "y:0x%04x", value);
-			} else {
-				sprintf(srcname, "x:0x%04x", value);
-			}
-			break;
-		case 3:
-			/* jset #n,R,p:xx */
-			strcpy(srcname, registers_name[value]);
-			break;
+	dsp_calc_ea(value, addr_name, sizeof(addr_name));
+	if (memspace) {
+		snprintf(srcname, sizeof(srcname), "y:%.12s", addr_name);
+	} else {
+		snprintf(srcname, sizeof(srcname), "x:%.12s", addr_name);
 	}
 
-	fprintf(stderr,"Dsp: 0x%04x: jset #%d,%s,p:0x%04x\n",
-		dsp_core->pc,
+	snprintf(str_instr, sizeof(str_instr), "jclr #%d,%s,p:$%04x",
 		numbit,
 		srcname,
-		read_memory(dsp_core->pc+1)
+		read_memory(dsp_core.pc+1)
 	);
 }
 
-static void dsp_jsr(void)
+static void dsp_jclr_pp(void)
+{
+	/* jclr #n,x:pp,p:xx */
+	/* jclr #n,y:pp,p:xx */
+	char srcname[16];
+	uint32_t memspace, value, numbit;
+
+	disasm_cur_inst_len++;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	value += 0xffc0;
+	if (memspace) {
+		snprintf(srcname, sizeof(srcname), "y:$%04x", value);
+	} else {
+		snprintf(srcname, sizeof(srcname), "x:$%04x", value);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "jclr #%d,%s,p:$%04x",
+		numbit,
+		srcname,
+		read_memory(dsp_core.pc+1)
+	);
+}
+
+static void dsp_jclr_reg(void)
+{
+	/* jclr #n,R,p:xx */
+	uint32_t value, numbit;
+
+	disasm_cur_inst_len++;
+
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	snprintf(str_instr, sizeof(str_instr), "jclr #%d,%s,p:$%04x",
+		numbit,
+		registers_name[value],
+		read_memory(dsp_core.pc+1)
+	);
+}
+
+static void dsp_jmp_imm(void)
+{
+	snprintf(str_instr, sizeof(str_instr), "jmp p:$%04x", cur_inst & BITMASK(12));
+}
+
+static void dsp_jmp_ea(void)
 {
 	char dstname[16];
 
-	if (((cur_inst>>12) & BITMASK(4))==0) {
-		sprintf(dstname, "0x%04x", cur_inst & BITMASK(12));
-	} else {
-		dsp_calc_ea((cur_inst>>8) & BITMASK(6),dstname);
-	}
+	dsp_calc_ea((cur_inst >>8) & BITMASK(6), dstname, sizeof(dstname));
 
-	fprintf(stderr,"Dsp: 0x%04x: jsr p:%s\n",dsp_core->pc, dstname);
+	snprintf(str_instr, sizeof(str_instr), "jmp p:%s", dstname);
 }
 
-static void dsp_jsset(void)
+static void dsp_jscc_ea(void)
 {
-	char srcname[18], addr_name[16];
-	Uint32 memspace, value, numbit;
-	
+	char cond_name[16], addr_name[16];
+	uint32_t cc_code=0;
+
+	dsp_calc_ea((cur_inst>>8) & BITMASK(6), addr_name, sizeof(addr_name));
+	cc_code=cur_inst & BITMASK(4);
+	dsp_calc_cc(cc_code, cond_name);
+
+	snprintf(str_instr, sizeof(str_instr), "js%s p:%s", cond_name, addr_name);
+}
+
+static void dsp_jscc_imm(void)
+{
+	char cond_name[16], addr_name[16];
+	uint32_t cc_code=0;
+
+	snprintf(addr_name, sizeof(addr_name), "$%04x", cur_inst & BITMASK(12));
+	cc_code=(cur_inst>>12) & BITMASK(4);
+	dsp_calc_cc(cc_code, cond_name);
+
+	snprintf(str_instr, sizeof(str_instr), "js%s p:%s", cond_name, addr_name);
+}
+
+static void dsp_jsclr_aa(void)
+{
+	/* jsclr #n,x:aa,p:xx */
+	/* jsclr #n,y:aa,p:xx */
+	char srcname[16];
+	uint32_t memspace, value, numbit;
+
+	disasm_cur_inst_len++;
+
 	memspace = (cur_inst>>6) & 1;
 	value = (cur_inst>>8) & BITMASK(6);
 	numbit = cur_inst & BITMASK(5);
 
-	switch((cur_inst>>14) & BITMASK(2)) {
-		case 0:
-			/* jsset #n,x:aa,p:xx */
-			/* jsset #n,y:aa,p:xx */
-			if (memspace) {
-				sprintf(srcname, "y:0x%04x", value);
-			} else {
-				sprintf(srcname, "x:0x%04x", value);
-			}
-			break;
-		case 1:
-			/* jsset #n,x:ea,p:xx */
-			/* jsset #n,y:ea,p:xx */
-			dsp_calc_ea(value, addr_name);
-			if (memspace) {
-				sprintf(srcname, "y:%s", addr_name);
-			} else {
-				sprintf(srcname, "x:%s", addr_name);
-			}
-			break;
-		case 2:
-			/* jsset #n,x:pp,p:xx */
-			/* jsset #n,y:pp,p:xx */
-			value += 0xffc0;
-			if (memspace) {
-				sprintf(srcname, "y:0x%04x", value);
-			} else {
-				sprintf(srcname, "x:0x%04x", value);
-			}
-			break;
-		case 3:
-			/* jsset #n,R,p:xx */
-			strcpy(srcname, registers_name[value]);
-			break;
+	if (memspace) {
+		snprintf(srcname, sizeof(srcname), "y:$%04x", value);
+	} else {
+		snprintf(srcname, sizeof(srcname), "x:$%04x", value);
 	}
 
-	fprintf(stderr,"Dsp: 0x%04x: jsset #%d,%s,p:0x%04x\n",
-		dsp_core->pc,
+	snprintf(str_instr, sizeof(str_instr), "jsclr #%d,%s,p:$%04x",
 		numbit,
 		srcname,
-		read_memory(dsp_core->pc+1)
+		read_memory(dsp_core.pc+1)
+	);
+}
+
+static void dsp_jsclr_ea(void)
+{
+	/* jsclr #n,x:ea,p:xx */
+	/* jsclr #n,y:ea,p:xx */
+	char srcname[18], addr_name[16];
+	uint32_t memspace, value, numbit;
+
+	disasm_cur_inst_len++;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	dsp_calc_ea(value, addr_name, sizeof(addr_name));
+	if (memspace) {
+		snprintf(srcname, sizeof(srcname), "y:%.12s", addr_name);
+	} else {
+		snprintf(srcname, sizeof(srcname), "x:%.12s", addr_name);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "jsclr #%d,%s,p:$%04x",
+		numbit,
+		srcname,
+		read_memory(dsp_core.pc+1)
+	);
+}
+
+static void dsp_jsclr_pp(void)
+{
+	/* jsclr #n,x:pp,p:xx */
+	/* jsclr #n,y:pp,p:xx */
+	char srcname[16];
+	uint32_t memspace, value, numbit;
+
+	disasm_cur_inst_len++;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	value += 0xffc0;
+	if (memspace) {
+		snprintf(srcname, sizeof(srcname), "y:$%04x", value);
+	} else {
+		snprintf(srcname, sizeof(srcname), "x:$%04x", value);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "jsclr #%d,%s,p:$%04x",
+		numbit,
+		srcname,
+		read_memory(dsp_core.pc+1)
+	);
+}
+
+static void dsp_jsclr_reg(void)
+{
+	/* jsclr #n,R,p:xx */
+	uint32_t value, numbit;
+
+	disasm_cur_inst_len++;
+
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	snprintf(str_instr, sizeof(str_instr), "jsclr #%d,%s,p:$%04x",
+		numbit,
+		registers_name[value],
+		read_memory(dsp_core.pc+1)
+	);
+}
+
+static void dsp_jset_aa(void)
+{
+	/* jset #n,x:aa,p:xx */
+	/* jset #n,y:aa,p:xx */
+	char srcname[16];
+	uint32_t memspace, value, numbit;
+
+	disasm_cur_inst_len++;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	if (memspace) {
+		snprintf(srcname, sizeof(srcname), "y:$%04x", value);
+	} else {
+		snprintf(srcname, sizeof(srcname), "x:$%04x", value);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "jset #%d,%s,p:$%04x",
+		numbit,
+		srcname,
+		read_memory(dsp_core.pc+1)
+	);
+}
+
+static void dsp_jset_ea(void)
+{
+	/* jset #n,x:ea,p:xx */
+	/* jset #n,y:ea,p:xx */
+	char srcname[18], addr_name[16];
+	uint32_t memspace, value, numbit;
+
+	disasm_cur_inst_len++;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	dsp_calc_ea(value, addr_name, sizeof(addr_name));
+	if (memspace) {
+		snprintf(srcname, sizeof(srcname), "y:%.12s", addr_name);
+	} else {
+		snprintf(srcname, sizeof(srcname), "x:%.12s", addr_name);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "jset #%d,%s,p:$%04x",
+		numbit,
+		srcname,
+		read_memory(dsp_core.pc+1)
+	);
+}
+
+static void dsp_jset_pp(void)
+{
+	/* jset #n,x:pp,p:xx */
+	/* jset #n,y:pp,p:xx */
+	char srcname[16];
+	uint32_t memspace, value, numbit;
+
+	disasm_cur_inst_len++;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	value += 0xffc0;
+	if (memspace) {
+		snprintf(srcname, sizeof(srcname), "y:$%04x", value);
+	} else {
+		snprintf(srcname, sizeof(srcname), "x:$%04x", value);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "jset #%d,%s,p:$%04x",
+		numbit,
+		srcname,
+		read_memory(dsp_core.pc+1)
+	);
+}
+
+static void dsp_jset_reg(void)
+{
+	/* jset #n,R,p:xx */
+	uint32_t value, numbit;
+
+	disasm_cur_inst_len++;
+
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	snprintf(str_instr, sizeof(str_instr), "jset #%d,%s,p:$%04x",
+		numbit,
+		registers_name[value],
+		read_memory(dsp_core.pc+1)
+	);
+}
+
+static void dsp_jsr_imm(void)
+{
+	snprintf(str_instr, sizeof(str_instr), "jsr p:$%04x", cur_inst & BITMASK(12));
+}
+
+static void dsp_jsr_ea(void)
+{
+	char dstname[16];
+
+	dsp_calc_ea((cur_inst>>8) & BITMASK(6), dstname, sizeof(dstname));
+
+	snprintf(str_instr, sizeof(str_instr), "jsr p:%s", dstname);
+}
+
+static void dsp_jsset_aa(void)
+{
+	/* jsset #n,x:aa,p:xx */
+	/* jsset #n,y:aa,p:xx */
+	char srcname[16];
+	uint32_t memspace, value, numbit;
+
+	disasm_cur_inst_len++;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	if (memspace) {
+		snprintf(srcname, sizeof(srcname), "y:$%04x", value);
+	} else {
+		snprintf(srcname, sizeof(srcname), "x:$%04x", value);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "jsset #%d,%s,p:$%04x",
+		numbit,
+		srcname,
+		read_memory(dsp_core.pc+1)
+	);
+}
+
+static void dsp_jsset_ea(void)
+{
+	/* jsset #n,x:ea,p:xx */
+	/* jsset #n,y:ea,p:xx */
+	char srcname[18], addr_name[16];
+	uint32_t memspace, value, numbit;
+
+	disasm_cur_inst_len++;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	dsp_calc_ea(value, addr_name, sizeof(addr_name));
+	if (memspace) {
+		snprintf(srcname, sizeof(srcname), "y:%.12s", addr_name);
+	} else {
+		snprintf(srcname, sizeof(srcname), "x:%.12s", addr_name);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "jsset #%d,%s,p:$%04x",
+		numbit,
+		srcname,
+		read_memory(dsp_core.pc+1)
+	);
+}
+
+static void dsp_jsset_pp(void)
+{
+	/* jsset #n,x:pp,p:xx */
+	/* jsset #n,y:pp,p:xx */
+	char srcname[16];
+	uint32_t memspace, value, numbit;
+
+	disasm_cur_inst_len++;
+
+	memspace = (cur_inst>>6) & 1;
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	value += 0xffc0;
+	if (memspace) {
+		snprintf(srcname, sizeof(srcname), "y:$%04x", value);
+	} else {
+		snprintf(srcname, sizeof(srcname), "x:$%04x", value);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "jsset #%d,%s,p:$%04x",
+		numbit,
+		srcname,
+		read_memory(dsp_core.pc+1)
+	);
+}
+
+static void dsp_jsset_reg(void)
+{
+	/* jsset #n,r,p:xx */
+	uint32_t value, numbit;
+
+	disasm_cur_inst_len++;
+
+	value = (cur_inst>>8) & BITMASK(6);
+	numbit = cur_inst & BITMASK(5);
+
+	snprintf(str_instr, sizeof(str_instr), "jsset #%d,%s,p:$%04x",
+		numbit,
+		registers_name[value],
+		read_memory(dsp_core.pc+1)
 	);
 }
 
@@ -1537,45 +1563,31 @@ static void dsp_lua(void)
 {
 	char addr_name[16], numreg;
 
-	dsp_calc_ea((cur_inst>>8) & BITMASK(5), addr_name);
+	dsp_calc_ea((cur_inst>>8) & BITMASK(5), addr_name, sizeof(addr_name));
 	numreg = cur_inst & BITMASK(3);
-	registers_changed[DSP_REG_R0+numreg]=1;
-	
-	fprintf(stderr,"Dsp: 0x%04x: lua %s,r%d\n",dsp_core->pc, addr_name, numreg);
-}
 
-static void dsp_movec(void)
-{
-	Uint32 value;
-	
-	value = (cur_inst>>13) & (1<<3);
-	value |= (cur_inst>>12) & (1<<2);
-	value |= (cur_inst>>6) & (1<<1);
-	value |= (cur_inst>>5) & 1;
-
-	opcodes_movec[value]();
-
-	registers_changed[DSP_REG_SR]=1;
+	if (cur_inst & (1<<3))
+		snprintf(str_instr, sizeof(str_instr), "lua %s,n%d", addr_name, numreg);
+	else
+		snprintf(str_instr, sizeof(str_instr), "lua %s,r%d", addr_name, numreg);
 }
 
 static void dsp_movec_reg(void)
 {
-	Uint32 numreg1, numreg2;
+	uint32_t numreg1, numreg2;
 
 	/* S1,D2 */
 	/* S2,D1 */
 
 	numreg2 = (cur_inst>>8) & BITMASK(6);
-	numreg1 = (cur_inst & BITMASK(5))|0x20;
+	numreg1 = cur_inst & BITMASK(6);
 
 	if (cur_inst & (1<<15)) {
 		/* Write D1 */
-		fprintf(stderr,"Dsp: 0x%04x: movec %s,%s\n",dsp_core->pc, registers_name[numreg2], registers_name[numreg1]);
-		registers_changed[numreg1]=1;
+		snprintf(str_instr, sizeof(str_instr), "movec %s,%s", registers_name[numreg2], registers_name[numreg1]);
 	} else {
 		/* Read S1 */
-		fprintf(stderr,"Dsp: 0x%04x: movec %s,%s\n",dsp_core->pc, registers_name[numreg1], registers_name[numreg2]);
-		registers_changed[numreg2]=1;
+		snprintf(str_instr, sizeof(str_instr), "movec %s,%s", registers_name[numreg1], registers_name[numreg2]);
 	}
 }
 
@@ -1583,14 +1595,14 @@ static void dsp_movec_aa(void)
 {
 	const char *spacename;
 	char srcname[16],dstname[16];
-	Uint32 numreg, addr;
+	uint32_t numreg, addr;
 
 	/* x:aa,D1 */
 	/* S1,x:aa */
 	/* y:aa,D1 */
 	/* S1,y:aa */
 
-	numreg = (cur_inst & BITMASK(5))|0x20;
+	numreg = cur_inst & BITMASK(6);
 	addr = (cur_inst>>8) & BITMASK(6);
 
 	if (cur_inst & (1<<6)) {
@@ -1601,34 +1613,33 @@ static void dsp_movec_aa(void)
 
 	if (cur_inst & (1<<15)) {
 		/* Write D1 */
-		sprintf(srcname, "%s:<0x%04x", spacename, addr);
+		snprintf(srcname, sizeof(srcname), "%s:$%04x", spacename, addr);
 		strcpy(dstname, registers_name[numreg]);
 	} else {
 		/* Read S1 */
 		strcpy(srcname, registers_name[numreg]);
-		sprintf(dstname, "%s:<0x%04x", spacename, addr);
+		snprintf(dstname, sizeof(dstname), "%s:$%04x", spacename, addr);
 	}
 
-	fprintf(stderr,"Dsp: 0x%04x: movec %s,%s\n",dsp_core->pc, srcname, dstname);
-}
-
-static void dsp_movec_ea(void)
-{
-	Uint32 numreg;
-
-	/* #xx,D1 */
-
-	numreg = (cur_inst & BITMASK(5))|0x20;
-
-	registers_changed[numreg]=1;
-	fprintf(stderr,"Dsp: 0x%04x: movec #0x%02x,%s\n",dsp_core->pc, (cur_inst>>8) & BITMASK(8), registers_name[numreg]);
+	snprintf(str_instr, sizeof(str_instr), "movec %s,%s", srcname, dstname);
 }
 
 static void dsp_movec_imm(void)
 {
+	uint32_t numreg;
+
+	/* #xx,D1 */
+
+	numreg = cur_inst & BITMASK(6);
+
+	snprintf(str_instr, sizeof(str_instr), "movec #$%02x,%s", (cur_inst>>8) & BITMASK(8), registers_name[numreg]);
+}
+
+static void dsp_movec_ea(void)
+{
 	const char *spacename;
 	char srcname[18], dstname[18], addr_name[16];
-	Uint32 numreg, ea_mode;
+	uint32_t numreg, ea_mode;
 	int retour;
 
 	/* x:ea,D1 */
@@ -1637,9 +1648,9 @@ static void dsp_movec_imm(void)
 	/* S1,y:ea */
 	/* #xxxx,D1 */
 
-	numreg = (cur_inst & BITMASK(5))|0x20;
+	numreg = cur_inst & BITMASK(6);
 	ea_mode = (cur_inst>>8) & BITMASK(6);
-	retour = dsp_calc_ea(ea_mode, addr_name);
+	retour = dsp_calc_ea(ea_mode, addr_name, sizeof(addr_name));
 
 	if (cur_inst & (1<<6)) {
 		spacename="y";
@@ -1650,70 +1661,69 @@ static void dsp_movec_imm(void)
 	if (cur_inst & (1<<15)) {
 		/* Write D1 */
 		if (retour) {
-			sprintf(srcname, "#%s", addr_name);
+			snprintf(srcname, sizeof(srcname), "#%.12s", addr_name);
 		} else {
-			sprintf(srcname, "%s:%s", spacename, addr_name);
+			snprintf(srcname, sizeof(srcname), "%s:%.12s", spacename, addr_name);
 		}
-		registers_changed[numreg]=1;
 		strcpy(dstname, registers_name[numreg]);
 	} else {
 		/* Read S1 */
 		strcpy(srcname, registers_name[numreg]);
-		sprintf(dstname, "%s:%s", spacename, addr_name);
+		snprintf(dstname, sizeof(dstname), "%s:%.12s", spacename, addr_name);
 	}
 
-	fprintf(stderr,"Dsp: 0x%04x: movec %s,%s\n",dsp_core->pc, srcname, dstname);
+	snprintf(str_instr, sizeof(str_instr), "movec %s,%s", srcname, dstname);
 }
 
-static void dsp_movem(void)
+static void dsp_movem_aa(void)
 {
+	/* S,p:aa */
+	/* p:aa,D */
 	char addr_name[16], srcname[18], dstname[18];
-	Uint32 ea_mode, numreg;
+	uint32_t numreg;
 
-	if (cur_inst & (1<<14)) {
-		/* S,p:ea */
-		/* p:ea,D */
-
-		ea_mode = (cur_inst>>8) & BITMASK(6);
-		dsp_calc_ea(ea_mode, addr_name);
-	} else {
-		/* S,p:aa */
-		/* p:aa,D */
-
-		sprintf(addr_name, "0x%04x",(cur_inst>>8) & BITMASK(6));
-	}
-
+	snprintf(addr_name, sizeof(addr_name), "$%04x",(cur_inst>>8) & BITMASK(6));
 	numreg = cur_inst & BITMASK(6);
 	if  (cur_inst & (1<<15)) {
 		/* Write D */
-		registers_changed[numreg]=1;
-		sprintf(srcname, "p:%s", addr_name);
+		snprintf(srcname, sizeof(srcname), "p:%.12s", addr_name);
 		strcpy(dstname, registers_name[numreg]);
 	} else {
 		/* Read S */
 		strcpy(srcname, registers_name[numreg]);
-		sprintf(dstname, "p:%s", addr_name);
+		snprintf(dstname, sizeof(dstname), "p:%.12s", addr_name);
 	}
 
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: movem %s,%s\n",dsp_core->pc, srcname, dstname);
+	snprintf(str_instr, sizeof(str_instr), "movem %s,%s", srcname, dstname);
 }
 
-static void dsp_movep(void)
+static void dsp_movem_ea(void)
 {
-	Uint32 value;
-	
-	value = (cur_inst>>6) & BITMASK(2);
+	/* S,p:ea */
+	/* p:ea,D */
+	char addr_name[16], srcname[18], dstname[18];
+	uint32_t ea_mode, numreg;
 
-	opcodes_movep[value]();
-	registers_changed[DSP_REG_SR]=1;
+	ea_mode = (cur_inst>>8) & BITMASK(6);
+	dsp_calc_ea(ea_mode, addr_name, sizeof(addr_name));
+	numreg = cur_inst & BITMASK(6);
+	if  (cur_inst & (1<<15)) {
+		/* Write D */
+		snprintf(srcname, sizeof(srcname), "p:%.12s", addr_name);
+		strcpy(dstname, registers_name[numreg]);
+	} else {
+		/* Read S */
+		strcpy(srcname, registers_name[numreg]);
+		snprintf(dstname, sizeof(dstname), "p:%.12s", addr_name);
+	}
+
+	snprintf(str_instr, sizeof(str_instr), "movem %s,%s", srcname, dstname);
 }
 
 static void dsp_movep_0(void)
 {
 	char srcname[16]="",dstname[16]="";
-	Uint32 addr, memspace, numreg;
+	uint32_t addr, memspace, numreg;
 
 	/* S,x:pp */
 	/* x:pp,D */
@@ -1730,30 +1740,29 @@ static void dsp_movep_0(void)
 		strcpy(srcname, registers_name[numreg]);
 
 		if (memspace) {
-			sprintf(dstname, "y:0x%04x", addr);
+			snprintf(dstname, sizeof(dstname), "y:$%04x", addr);
 		} else {
-			sprintf(dstname, "x:0x%04x", addr);
+			snprintf(dstname, sizeof(dstname), "x:$%04x", addr);
 		}
 	} else {
 		/* Read pp */
 
 		if (memspace) {
-			sprintf(srcname, "y:0x%04x", addr);
+			snprintf(srcname, sizeof(srcname), "y:$%04x", addr);
 		} else {
-			sprintf(srcname, "x:0x%04x", addr);
+			snprintf(srcname, sizeof(srcname), "x:$%04x", addr);
 		}
 
-		registers_changed[numreg]=1;
 		strcpy(dstname, registers_name[numreg]);
 	}
 
-	fprintf(stderr,"Dsp: 0x%04x: movep %s,%s\n",dsp_core->pc, srcname, dstname);
+	snprintf(str_instr, sizeof(str_instr), "movep %s,%s", srcname, dstname);
 }
 
 static void dsp_movep_1(void)
 {
-	char srcname[18]="",dstname[18]="",name[16]="";
-	Uint32 addr, memspace; 
+	char srcname[18] = "", dstname[18] = "", name[16] = "";
+	uint32_t addr, memspace;
 
 	/* p:ea,x:pp */
 	/* x:pp,p:ea */
@@ -1761,38 +1770,38 @@ static void dsp_movep_1(void)
 	/* y:pp,p:ea */
 
 	addr = 0xffc0 + (cur_inst & BITMASK(6));
-	dsp_calc_ea((cur_inst>>8) & BITMASK(6), name);
+	dsp_calc_ea((cur_inst>>8) & BITMASK(6), name, sizeof(name));
 	memspace = (cur_inst>>16) & 1;
 
 	if (cur_inst & (1<<15)) {
 		/* Write pp */
 
-		sprintf(srcname, "p:%s", name);
+		snprintf(srcname, sizeof(srcname), "p:%s", name);
 
 		if (memspace) {
-			sprintf(dstname, "y:0x%04x", addr);
+			snprintf(dstname, sizeof(dstname), "y:$%04x", addr);
 		} else {
-			sprintf(dstname, "x:0x%04x", addr);
+			snprintf(dstname, sizeof(dstname), "x:$%04x", addr);
 		}
 	} else {
 		/* Read pp */
 
 		if (memspace) {
-			sprintf(srcname, "y:0x%04x", addr);
+			snprintf(srcname, sizeof(srcname), "y:$%04x", addr);
 		} else {
-			sprintf(srcname, "x:0x%04x", addr);
+			snprintf(srcname, sizeof(srcname), "x:$%04x", addr);
 		}
 
-		sprintf(dstname, "p:%s", name);
+		snprintf(dstname, sizeof(dstname), "p:%s", name);
 	}
 
-	fprintf(stderr,"Dsp: 0x%04x: movep %s,%s\n",dsp_core->pc, srcname, dstname);
+	snprintf(str_instr, sizeof(str_instr), "movep %s,%s", srcname, dstname);
 }
 
-static void dsp_movep_2(void)
+static void dsp_movep_23(void)
 {
-	char srcname[18]="",dstname[18]="",name[16]="";
-	Uint32 addr, memspace, easpace, retour; 
+	char srcname[18] = "", dstname[18] = "", name[16] = "";
+	uint32_t addr, memspace, easpace, retour;
 
 	/* x:ea,x:pp */
 	/* y:ea,x:pp */
@@ -1807,7 +1816,7 @@ static void dsp_movep_2(void)
 	/* y:pp,x:ea */
 
 	addr = 0xffc0 + (cur_inst & BITMASK(6));
-	retour = dsp_calc_ea((cur_inst>>8) & BITMASK(6), name);
+	retour = dsp_calc_ea((cur_inst>>8) & BITMASK(6), name, sizeof(name));
 	memspace = (cur_inst>>16) & 1;
 	easpace = (cur_inst>>6) & 1;
 
@@ -1815,101 +1824,70 @@ static void dsp_movep_2(void)
 		/* Write pp */
 
 		if (retour) {
-			sprintf(srcname, "#%s", name);
+			snprintf(srcname, sizeof(srcname), "#%s", name);
 		} else {
 			if (easpace) {
-				sprintf(srcname, "y:%s", name);
+				snprintf(srcname, sizeof(srcname), "y:%s", name);
 			} else {
-				sprintf(srcname, "x:%s", name);
+				snprintf(srcname, sizeof(srcname), "x:%s", name);
 			}
 		}
 
 		if (memspace) {
-			sprintf(dstname, "y:0x%04x", addr);
+			snprintf(dstname, sizeof(dstname), "y:$%04x", addr);
 		} else {
-			sprintf(dstname, "x:0x%04x", addr);
+			snprintf(dstname, sizeof(dstname), "x:$%04x", addr);
 		}
 	} else {
 		/* Read pp */
 
 		if (memspace) {
-			sprintf(srcname, "y:0x%04x", addr);
+			snprintf(srcname, sizeof(srcname), "y:$%04x", addr);
 		} else {
-			sprintf(srcname, "x:0x%04x", addr);
+			snprintf(srcname, sizeof(srcname), "x:$%04x", addr);
 		}
 
 		if (easpace) {
-			sprintf(dstname, "y:%s", name);
+			snprintf(dstname, sizeof(dstname), "y:%s", name);
 		} else {
-			sprintf(dstname, "x:%s", name);
+			snprintf(dstname, sizeof(dstname), "x:%s", name);
 		}
 	}
 
-	fprintf(stderr,"Dsp: 0x%04x: movep %s,%s\n",dsp_core->pc, srcname, dstname);
+	snprintf(str_instr, sizeof(str_instr), "movep %s,%s", srcname, dstname);
 }
 
 static void dsp_nop(void)
 {
-	fprintf(stderr,"Dsp: 0x%04x: nop\n",dsp_core->pc);
+	snprintf(str_instr, sizeof(str_instr), "nop");
 }
 
 static void dsp_norm(void)
 {
-	Uint32 srcreg, destreg;
+	uint32_t srcreg, destreg;
 
 	srcreg = DSP_REG_R0+((cur_inst>>8) & BITMASK(3));
 	destreg = DSP_REG_A+((cur_inst>>3) & 1);
 
-	registers_changed[srcreg]=1;
-	registers_changed[destreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: norm %s,%s\n",dsp_core->pc, registers_name[srcreg], registers_name[destreg]);
+	snprintf(str_instr, sizeof(str_instr), "norm %s,%s", registers_name[srcreg], registers_name[destreg]);
 }
 
 static void dsp_ori(void)
 {
-	const char *regname;
-
 	switch(cur_inst & BITMASK(2)) {
 		case 0:
-			regname="mr";
-			registers_changed[DSP_REG_SR]=1;
+			snprintf(str_instr, sizeof(str_instr), "ori #$%02x,mr", (cur_inst>>8) & BITMASK(8));
 			break;
 		case 1:
-			regname="ccr";
-			registers_changed[DSP_REG_SR]=1;
+			snprintf(str_instr, sizeof(str_instr), "ori #$%02x,ccr", (cur_inst>>8) & BITMASK(8));
 			break;
 		case 2:
-			regname="omr";
-			registers_changed[DSP_REG_OMR]=1;
+			snprintf(str_instr, sizeof(str_instr), "ori #$%02x,omr", (cur_inst>>8) & BITMASK(8));
 			break;
 		default:
-			regname="???";
 			break;
 	}
 
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: ori #0x%02x,%s\n",
-		dsp_core->pc,
-		(cur_inst>>8) & BITMASK(8),
-		regname
-	);
-}
-
-static void dsp_rep(void)
-{
-	Uint32 value;
-
-	value = (cur_inst>>12) & (BITMASK(2)<<2);
-	value |= (cur_inst>>6) & (1<<1);
-	value |= (cur_inst>>5) & 1;
-
-	opcodes_rep[value]();
-
-	registers_changed[DSP_REG_LC]=1;
-	registers_changed[DSP_REG_SR]=1;
 }
 
 static void dsp_rep_aa(void)
@@ -1920,88 +1898,84 @@ static void dsp_rep_aa(void)
 	/* y:aa */
 
 	if (cur_inst & (1<<6)) {
-		sprintf(name, "y:<0x%04x",(cur_inst>>8) & BITMASK(6));
+		snprintf(name, sizeof(name), "y:$%04x",(cur_inst>>8) & BITMASK(6));
 	} else {
-		sprintf(name, "x:<0x%04x",(cur_inst>>8) & BITMASK(6));
+		snprintf(name, sizeof(name), "x:$%04x",(cur_inst>>8) & BITMASK(6));
 	}
 
-	fprintf(stderr,"Dsp: 0x%04x: rep %s\n",dsp_core->pc, name);
+	snprintf(str_instr, sizeof(str_instr), "rep %s", name);
 }
 
 static void dsp_rep_imm(void)
 {
 	/* #xxx */
-	fprintf(stderr,"Dsp: 0x%04x: rep #0x%02x\n",dsp_core->pc, (cur_inst>>8) & BITMASK(8));
+	snprintf(str_instr, sizeof(str_instr), "rep #$%02x", ((cur_inst>>8) & BITMASK(8))
+		+ ((cur_inst & BITMASK(4))<<8));
 }
 
 static void dsp_rep_ea(void)
 {
-	char name[18],addr_name[16];
+	char name[18], addr_name[16];
 
 	/* x:ea */
 	/* y:ea */
 
-	dsp_calc_ea((cur_inst>>8) & BITMASK(6), addr_name);
+	dsp_calc_ea((cur_inst>>8) & BITMASK(6), addr_name, sizeof(addr_name));
 	if (cur_inst & (1<<6)) {
-		sprintf(name, "y:%s",addr_name);
+		snprintf(name, sizeof(name), "y:%s",addr_name);
 	} else {
-		sprintf(name, "x:%s",addr_name);
+		snprintf(name, sizeof(name), "x:%s",addr_name);
 	}
 
-	fprintf(stderr,"Dsp: 0x%04x: rep %s\n",dsp_core->pc, name);
+	snprintf(str_instr, sizeof(str_instr), "rep %s", name);
 }
 
 static void dsp_rep_reg(void)
 {
 	/* R */
 
-	fprintf(stderr,"Dsp: 0x%04x: rep %s\n",dsp_core->pc, registers_name[(cur_inst>>8) & BITMASK(6)]);
+	snprintf(str_instr, sizeof(str_instr), "rep %s", registers_name[(cur_inst>>8) & BITMASK(6)]);
 }
 
 static void dsp_reset(void)
 {
-	fprintf(stderr,"Dsp: 0x%04x: reset\n",dsp_core->pc);
+	snprintf(str_instr, sizeof(str_instr), "reset");
 }
 
 static void dsp_rti(void)
 {
-	registers_changed[DSP_REG_SR]=1;
-	fprintf(stderr,"Dsp: 0x%04x: rti\n",dsp_core->pc);
+	snprintf(str_instr, sizeof(str_instr), "rti");
 }
 
 static void dsp_rts(void)
 {
-	registers_changed[DSP_REG_SR]=1;
-	fprintf(stderr,"Dsp: 0x%04x: rts\n",dsp_core->pc);
+	snprintf(str_instr, sizeof(str_instr), "rts");
 }
 
 static void dsp_stop(void)
 {
-	fprintf(stderr,"Dsp: 0x%04x: stop\n",dsp_core->pc);
+	snprintf(str_instr, sizeof(str_instr), "stop");
 }
-	
+
 static void dsp_swi(void)
 {
-	fprintf(stderr,"Dsp: 0x%04x: swi\n",dsp_core->pc);
+	snprintf(str_instr, sizeof(str_instr), "swi");
 }
 
 static void dsp_tcc(void)
 {
 	char ccname[16];
-	Uint32 src1reg, dst1reg, src2reg, dst2reg;
+	uint32_t src1reg, dst1reg, src2reg, dst2reg;
 
 	dsp_calc_cc((cur_inst>>12) & BITMASK(4), ccname);
 	src1reg = registers_tcc[(cur_inst>>3) & BITMASK(4)][0];
 	dst1reg = registers_tcc[(cur_inst>>3) & BITMASK(4)][1];
 
-	registers_changed[dst1reg]=1;
 	if (cur_inst & (1<<16)) {
-		src2reg = DSP_REG_R0+(cur_inst & BITMASK(3));
-		dst2reg = DSP_REG_R0+((cur_inst>>8) & BITMASK(3));
+		src2reg = DSP_REG_R0+((cur_inst>>8) & BITMASK(3));
+		dst2reg = DSP_REG_R0+(cur_inst & BITMASK(3));
 
-		registers_changed[dst2reg]=1;
-		fprintf(stderr,"Dsp: 0x%04x: t%s %s,%s %s,%s\n",
-			dsp_core->pc,
+		snprintf(str_instr, sizeof(str_instr), "t%s %s,%s %s,%s",
 			ccname,
 			registers_name[src1reg],
 			registers_name[dst1reg],
@@ -2009,8 +1983,7 @@ static void dsp_tcc(void)
 			registers_name[dst2reg]
 		);
 	} else {
-		fprintf(stderr,"Dsp: 0x%04x: t%s %s,%s\n",
-			dsp_core->pc,
+		snprintf(str_instr, sizeof(str_instr), "t%s %s,%s",
 			ccname,
 			registers_name[src1reg],
 			registers_name[dst1reg]
@@ -2020,7 +1993,7 @@ static void dsp_tcc(void)
 
 static void dsp_wait(void)
 {
-	fprintf(stderr,"Dsp: 0x%04x: wait\n",dsp_core->pc);
+	snprintf(str_instr, sizeof(str_instr), "wait");
 }
 
 /**********************************
@@ -2029,43 +2002,35 @@ static void dsp_wait(void)
 
 static void dsp_pm(void)
 {
-	Uint32 value;
+	uint32_t value;
 
 	value = (cur_inst >> 20) & BITMASK(4);
-
 	opcodes_parmove[value]();
 }
 
 static void dsp_pm_0(void)
 {
-	char space_name[16], addr_name[16];
-	Uint32 memspace, numreg1, numreg2;
+	char addr_name[16];
+	static char parallel_instr1[32], parallel_instr2[32];
+
+	uint32_t memspace, numreg;
 /*
 	0000 100d 00mm mrrr S,x:ea	x0,D
-	0000 100d 10mm mrrr S,y:ea	y0,D
+	0000 100d 10mm mrrr y0,D	S,y:ea
 */
 	memspace = (cur_inst>>15) & 1;
-	numreg1 = DSP_REG_A+((cur_inst>>16) & 1);
-	dsp_calc_ea((cur_inst>>8) & BITMASK(6), addr_name);
+	numreg = DSP_REG_A+((cur_inst>>16) & 1);
+	dsp_calc_ea((cur_inst>>8) & BITMASK(6), addr_name, sizeof(addr_name));
 
 	if (memspace) {
-		strcpy(space_name,"y");
-		numreg2 = DSP_REG_Y0;
+		snprintf(parallel_instr1, sizeof(parallel_instr1), "y0,%s", registers_name[numreg]);
+		snprintf(parallel_instr2, sizeof(parallel_instr2), "%s,y:%s", registers_name[numreg], addr_name);
 	} else {
-		strcpy(space_name,"x");
-		numreg2 = DSP_REG_X0;
+		snprintf(parallel_instr1, sizeof(parallel_instr1), "%s,x:%s", registers_name[numreg], addr_name);
+		snprintf(parallel_instr2, sizeof(parallel_instr2), "x0,%s", registers_name[numreg]);
 	}
 
-	registers_changed[numreg1]=1;
-
-	sprintf(parallelmove_name,
-		"%s,%s:%s %s,%s",
-		registers_name[numreg1],
-		space_name,
-		addr_name,
-		registers_name[numreg2],
-		registers_name[numreg1]
-	);
+	snprintf(parallelmove_name, sizeof(parallelmove_name), "%-16s %s", parallel_instr1, parallel_instr2);
 }
 
 static void dsp_pm_1(void)
@@ -2080,11 +2045,13 @@ static void dsp_pm_1(void)
 */
 
 	char addr_name[16];
-	Uint32 memspace, write_flag, retour, s1reg, s2reg, d1reg, d2reg;
+	static char parallel_instr1[32], parallel_instr2[32];
+
+	uint32_t memspace, write_flag, retour, s1reg, s2reg, d1reg, d2reg;
 
 	memspace = (cur_inst>>14) & 1;
 	write_flag = (cur_inst>>15) & 1;
-	retour = dsp_calc_ea((cur_inst>>8) & BITMASK(6), addr_name);
+	retour = dsp_calc_ea((cur_inst>>8) & BITMASK(6), addr_name, sizeof(addr_name));
 
 	if (memspace==DSP_SPACE_Y) {
 		s2reg = d2reg = DSP_REG_Y0;
@@ -2098,37 +2065,21 @@ static void dsp_pm_1(void)
 		s1reg = DSP_REG_A+((cur_inst>>19) & 1);
 		d1reg = DSP_REG_X0+((cur_inst>>18) & 1);
 
-		registers_changed[d1reg]=1;
-
 		if (write_flag) {
 			/* Write D2 */
 
-			registers_changed[d2reg]=1;
-
 			if (retour) {
-				sprintf(parallelmove_name,"%s,%s #%s,%s",
-					registers_name[s1reg],
-					registers_name[d1reg],
-					addr_name,
-					registers_name[d2reg]
-				);
+				snprintf(parallel_instr1, sizeof(parallel_instr1), "%s,%s", registers_name[s1reg], registers_name[d1reg]);
+				snprintf(parallel_instr2, sizeof(parallel_instr2), "#%s,%s", addr_name, registers_name[d2reg]);
 			} else {
-				sprintf(parallelmove_name,"%s,%s y:%s,%s",
-					registers_name[s1reg],
-					registers_name[d1reg],
-					addr_name,
-					registers_name[d2reg]
-				);
+				snprintf(parallel_instr1, sizeof(parallel_instr1), "%s,%s", registers_name[s1reg], registers_name[d1reg]);
+				snprintf(parallel_instr2, sizeof(parallel_instr2), "y:%s,%s", addr_name, registers_name[d2reg]);
 			}
 		} else {
 			/* Read S2 */
-			sprintf(parallelmove_name,"%s,%s %s,y:%s",
-				registers_name[s1reg],
-				registers_name[d1reg],
-				registers_name[s2reg],
-				addr_name
-			);
-		}		
+			snprintf(parallel_instr1, sizeof(parallel_instr1), "%s,%s", registers_name[s1reg], registers_name[d1reg]);
+			snprintf(parallel_instr2, sizeof(parallel_instr2), "%s,y:%s", registers_name[s2reg], addr_name);
+		}
 
 	} else {
 		s1reg = d1reg = DSP_REG_X0;
@@ -2142,45 +2093,31 @@ static void dsp_pm_1(void)
 		s2reg = DSP_REG_A+((cur_inst>>17) & 1);
 		d2reg = DSP_REG_Y0+((cur_inst>>16) & 1);
 
-		registers_changed[d2reg]=1;
-
 		if (write_flag) {
 			/* Write D1 */
 
-			registers_changed[d1reg]=1;
-
 			if (retour) {
-				sprintf(parallelmove_name,"#%s,%s %s,%s",
-					addr_name,
-					registers_name[d1reg],
-					registers_name[s2reg],
-					registers_name[d2reg]
-				);
+				snprintf(parallel_instr1, sizeof(parallel_instr1), "#%s,%s", addr_name, registers_name[d1reg]);
+				snprintf(parallel_instr2, sizeof(parallel_instr2), "%s,%s", registers_name[s2reg], registers_name[d2reg]);
 			} else {
-				sprintf(parallelmove_name,"x:%s,%s %s,%s",
-					addr_name,
-					registers_name[d1reg],
-					registers_name[s2reg],
-					registers_name[d2reg]
-				);
+				snprintf(parallel_instr1, sizeof(parallel_instr1), "x:%s,%s", addr_name, registers_name[d1reg]);
+				snprintf(parallel_instr2, sizeof(parallel_instr2), "%s,%s", registers_name[s2reg], registers_name[d2reg]);
 			}
 		} else {
 			/* Read S1 */
-			sprintf(parallelmove_name,"%s,x:%s %s,%s",
-				registers_name[s1reg],
-				addr_name,
-				registers_name[s2reg],
-				registers_name[d2reg]
-			);
-		}		
-	
+			snprintf(parallel_instr1, sizeof(parallel_instr1), "%s,x:%s", registers_name[s1reg], addr_name);
+			snprintf(parallel_instr2, sizeof(parallel_instr2), "%s,%s", registers_name[s2reg], registers_name[d2reg]);
+		}
+
 	}
+
+	snprintf(parallelmove_name, sizeof(parallelmove_name), "%-16s %s", parallel_instr1, parallel_instr2);
 }
 
 static void dsp_pm_2(void)
 {
 	char addr_name[16];
-	Uint32 numreg1, numreg2;
+	uint32_t numreg1, numreg2;
 /*
 	0010 0000 0000 0000 nop
 	0010 0000 010m mrrr R update
@@ -2192,29 +2129,26 @@ static void dsp_pm_2(void)
 	}
 
 	if (((cur_inst >> 8) & 0xffe0) == 0x2040) {
-		dsp_calc_ea((cur_inst>>8) & BITMASK(5), addr_name);
-		registers_changed[DSP_REG_R0+((cur_inst>>8) & BITMASK(3))]=1;
-		sprintf(parallelmove_name, "%s,r%d",addr_name, (cur_inst>>8) & BITMASK(3));
+		dsp_calc_ea((cur_inst>>8) & BITMASK(5), addr_name, sizeof(addr_name));
+		snprintf(parallelmove_name, sizeof(parallelmove_name), "%s,r%d", addr_name, (cur_inst>>8) & BITMASK(3));
 		return;
 	}
 
 	if (((cur_inst >> 8) & 0xfc00) == 0x2000) {
 		numreg1 = (cur_inst>>13) & BITMASK(5);
 		numreg2 = (cur_inst>>8) & BITMASK(5);
-		registers_changed[numreg2]=1;
-		sprintf(parallelmove_name, "%s,%s", registers_name[numreg1], registers_name[numreg2]); 
+		snprintf(parallelmove_name, sizeof(parallelmove_name), "%s,%s", registers_name[numreg1], registers_name[numreg2]);
 		return;
 	}
 
 	numreg1 = (cur_inst>>16) & BITMASK(5);
-	registers_changed[numreg1]=1;
-	sprintf(parallelmove_name, "#0x%02x,%s", (cur_inst >> 8) & BITMASK(8), registers_name[numreg1]);
+	snprintf(parallelmove_name, sizeof(parallelmove_name), "#$%02x,%s", (cur_inst >> 8) & BITMASK(8), registers_name[numreg1]);
 }
 
 static void dsp_pm_4(void)
 {
 	char addr_name[16];
-	Uint32 value, retour, ea_mode, memspace;
+	uint32_t value, retour, ea_mode, memspace;
 /*
 	0100 l0ll w0aa aaaa l:aa,D
 						S,l:aa
@@ -2239,9 +2173,9 @@ static void dsp_pm_4(void)
 	if ((value>>2)==0) {
 		/* L: memory move */
 		if (cur_inst & (1<<14)) {
-			retour = dsp_calc_ea(ea_mode, addr_name);	
+			retour = dsp_calc_ea(ea_mode, addr_name, sizeof(addr_name));
 		} else {
-			sprintf(addr_name,"0x%04x", ea_mode);
+			snprintf(addr_name, sizeof(addr_name), "$%04x", ea_mode);
 			retour = 0;
 		}
 
@@ -2251,16 +2185,14 @@ static void dsp_pm_4(void)
 		if (cur_inst & (1<<15)) {
 			/* Write D */
 
-			registers_changed[disasm_registers_lmove[value][0]]=1;
-			registers_changed[disasm_registers_lmove[value][1]]=1;
 			if (retour) {
-				sprintf(parallelmove_name, "#%s,%s", addr_name, registers_lmove[value]);
+				snprintf(parallelmove_name, sizeof(parallelmove_name), "#%s,%s", addr_name, registers_lmove[value]);
 			} else {
-				sprintf(parallelmove_name, "l:%s,%s", addr_name, registers_lmove[value]);
+				snprintf(parallelmove_name, sizeof(parallelmove_name), "l:%s,%s", addr_name, registers_lmove[value]);
 			}
 		} else {
 			/* Read S */
-			sprintf(parallelmove_name, "%s,l:%s", registers_lmove[value], addr_name);
+			snprintf(parallelmove_name, sizeof(parallelmove_name), "%s,l:%s", registers_lmove[value], addr_name);
 		}
 
 		return;
@@ -2268,9 +2200,9 @@ static void dsp_pm_4(void)
 
 	memspace = (cur_inst>>19) & 1;
 	if (cur_inst & (1<<14)) {
-		retour = dsp_calc_ea(ea_mode, addr_name);	
+		retour = dsp_calc_ea(ea_mode, addr_name, sizeof(addr_name));
 	} else {
-		sprintf(addr_name,"0x%04x", ea_mode);
+		snprintf(addr_name, sizeof(addr_name), "$%04x", ea_mode);
 		retour = 0;
 	}
 
@@ -2280,16 +2212,15 @@ static void dsp_pm_4(void)
 		if (cur_inst & (1<<15)) {
 			/* Write D */
 
-			registers_changed[value]=1;
 			if (retour) {
-				sprintf(parallelmove_name, "#%s,%s", addr_name, registers_name[value]);
+				snprintf(parallelmove_name, sizeof(parallelmove_name), "#%s,%s", addr_name, registers_name[value]);
 			} else {
-				sprintf(parallelmove_name, "y:%s,%s", addr_name, registers_name[value]);
+				snprintf(parallelmove_name, sizeof(parallelmove_name), "                 y:%s,%s", addr_name, registers_name[value]);
 			}
 
 		} else {
 			/* Read S */
-			sprintf(parallelmove_name, "%s,y:%s", registers_name[value], addr_name);
+			snprintf(parallelmove_name, sizeof(parallelmove_name), "                 %s,y:%s", registers_name[value], addr_name);
 		}
 	} else {
 		/* X: */
@@ -2297,26 +2228,26 @@ static void dsp_pm_4(void)
 		if (cur_inst & (1<<15)) {
 			/* Write D */
 
-			registers_changed[value]=1;
-
 			if (retour) {
-				sprintf(parallelmove_name, "#%s,%s", addr_name, registers_name[value]);
+				snprintf(parallelmove_name, sizeof(parallelmove_name), "#%s,%s", addr_name, registers_name[value]);
 			} else {
-				sprintf(parallelmove_name, "x:%s,%s", addr_name, registers_name[value]);
+				snprintf(parallelmove_name, sizeof(parallelmove_name), "x:%s,%s", addr_name, registers_name[value]);
 			}
 		} else {
 			/* Read S */
-			sprintf(parallelmove_name, "%s,x:%s", registers_name[value], addr_name);
+			snprintf(parallelmove_name, sizeof(parallelmove_name), "%s,x:%s", registers_name[value], addr_name);
 		}
 	}
 }
 
 static void dsp_pm_8(void)
 {
-	char addr1_name[16], addr2_name[16];
-	Uint32 ea_mode1, ea_mode2, numreg1, numreg2;
+	static char addr1_name[16], addr2_name[16];
+	static char parallel_instr1[32], parallel_instr2[32];
+
+	uint32_t ea_mode1, ea_mode2, numreg1, numreg2;
 /*
-	1wmm eeff WrrM MRRR x:ea,D1		y:ea,D2	
+	1wmm eeff WrrM MRRR 			x:ea,D1		y:ea,D2
 						x:ea,D1		S2,y:ea
 						S1,x:ea		y:ea,D2
 						S1,x:ea		S2,y:ea
@@ -2350,895 +2281,26 @@ static void dsp_pm_8(void)
 		ea_mode2 |= (1<<5);
 	}
 
-	dsp_calc_ea(ea_mode1, addr1_name);
-	dsp_calc_ea(ea_mode2, addr2_name);
-	
+	dsp_calc_ea(ea_mode1, addr1_name, sizeof(addr1_name));
+	dsp_calc_ea(ea_mode2, addr2_name, sizeof(addr2_name));
+
 	if (cur_inst & (1<<15)) {
-		registers_changed[numreg1]=1;
 		if (cur_inst & (1<<22)) {
-			registers_changed[numreg2]=1;
-			sprintf(parallelmove_name, "x:%s,%s y:%s,%s",
-				addr1_name,
-				registers_name[numreg1],
-				addr2_name,
-				registers_name[numreg2]
-			);
+			snprintf(parallel_instr1, sizeof(parallel_instr1), "x:%s,%s", addr1_name, registers_name[numreg1]);
+			snprintf(parallel_instr2, sizeof(parallel_instr2), "y:%s,%s", addr2_name, registers_name[numreg2]);
 		} else {
-			sprintf(parallelmove_name, "x:%s,%s %s,y:%s",
-				addr1_name,
-				registers_name[numreg1],
-				registers_name[numreg2],
-				addr2_name
-			);
+			snprintf(parallel_instr1, sizeof(parallel_instr1), "x:%s,%s", addr1_name, registers_name[numreg1]);
+			snprintf(parallel_instr2, sizeof(parallel_instr2), "%s,y:%s", registers_name[numreg2], addr2_name);
 		}
 	} else {
 		if (cur_inst & (1<<22)) {
-			registers_changed[numreg2]=1;
-			sprintf(parallelmove_name, "%s,x:%s y:%s,%s",
-				registers_name[numreg1],
-				addr1_name,
-				addr2_name,
-				registers_name[numreg2]
-			);
+			snprintf(parallel_instr1, sizeof(parallel_instr1), "%s,x:%s", registers_name[numreg1], addr1_name);
+			snprintf(parallel_instr2, sizeof(parallel_instr2), "y:%s,%s", addr2_name, registers_name[numreg2]);
 		} else {
-			sprintf(parallelmove_name, "%s,x:%s %s,y:%s",
-				registers_name[numreg1],
-				addr1_name,
-				registers_name[numreg2],
-				addr2_name
-			);
+			snprintf(parallel_instr1, sizeof(parallel_instr1), "%s,x:%s", registers_name[numreg1], addr1_name);
+			snprintf(parallel_instr2, sizeof(parallel_instr2), "%s,y:%s", registers_name[numreg2], addr2_name);
 		}
-	}	
-}
-
-
-/**********************************
- *	Parallel moves ALU instructions
- **********************************/
-
-static void dsp_abs(void)
-{
-	Uint32 numreg;
-	
-	numreg = DSP_REG_A+((cur_inst>>3) & 1);
-
-	registers_changed[numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: abs %s %s\n",
-		dsp_core->pc,
-		registers_name[numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_adc(void)
-{
-	const char *srcname;
-	Uint32 numreg;
-
-	if (cur_inst & (1<<4)) {
-		srcname="y";
-	} else {
-		srcname="x";
 	}
 
-	numreg=DSP_REG_A+((cur_inst>>3) & 1);
-	registers_changed[numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: adc %s,%s %s\n",
-		dsp_core->pc,
-		srcname,
-		registers_name[numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_add(void)
-{
-	const char *srcname;
-	Uint32 srcreg, dstreg;
-	
-	srcreg = (cur_inst>>4) & BITMASK(3);
-	dstreg = (cur_inst>>3) & 1;
-
-	switch(srcreg) {
-		case 1:
-			srcreg = dstreg ^ 1;
-			srcname = registers_name[DSP_REG_A+srcreg];
-			break;
-		case 2:
-			srcname="x";
-			break;
-		case 3:
-			srcname="y";
-			break;
-		case 4:
-			srcname=registers_name[DSP_REG_X0];
-			break;
-		case 5:
-			srcname=registers_name[DSP_REG_Y0];
-			break;
-		case 6:
-			srcname=registers_name[DSP_REG_X1];
-			break;
-		case 7:
-			srcname=registers_name[DSP_REG_Y1];
-			break;
-		default:
-			srcname="???";
-			break;
-	}
-
-	registers_changed[DSP_REG_A+dstreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: add %s,%s %s\n",
-		dsp_core->pc,
-		srcname,
-		registers_name[DSP_REG_A+dstreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_addl(void)
-{
-	Uint32 numreg;
-
-	numreg = (cur_inst>>3) & 1;
-
-	registers_changed[DSP_REG_A+numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: addl %s,%s %s\n",
-		dsp_core->pc,
-		registers_name[DSP_REG_A+(numreg ^ 1)],
-		registers_name[DSP_REG_A+numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_addr(void)
-{
-	Uint32 numreg;
-
-	numreg = (cur_inst>>3) & 1;
-
-	registers_changed[DSP_REG_A+numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: addr %s,%s %s\n",
-		dsp_core->pc,
-		registers_name[DSP_REG_A+(numreg ^ 1)],
-		registers_name[DSP_REG_A+numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_and(void)
-{
-	Uint32 srcreg,dstreg;
-
-	switch((cur_inst>>4) & BITMASK(2)) {
-		case 1:
-			srcreg=DSP_REG_Y0;
-			break;
-		case 2:
-			srcreg=DSP_REG_X1;
-			break;
-		case 3:
-			srcreg=DSP_REG_Y1;
-			break;
-		case 0:
-		default:
-			srcreg=DSP_REG_X0;
-	}
-	dstreg = DSP_REG_A+((cur_inst>>3) & 1);
-
-	registers_changed[dstreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: and %s,%s %s\n",
-		dsp_core->pc,
-		registers_name[srcreg],
-		registers_name[dstreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_asl(void)
-{
-	Uint32 numreg;
-
-	numreg = DSP_REG_A+((cur_inst>>3) & 1);
-
-	registers_changed[numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: asl %s %s\n",
-		dsp_core->pc,
-		registers_name[numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_asr(void)
-{
-	Uint32 numreg;
-
-	numreg = DSP_REG_A+((cur_inst>>3) & 1);
-
-	registers_changed[numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: asr %s %s\n",
-		dsp_core->pc,
-		registers_name[numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_clr(void)
-{
-	Uint32 numreg;
-
-	numreg = DSP_REG_A+((cur_inst>>3) & 1);
-
-	registers_changed[numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: clr %s %s\n",
-		dsp_core->pc,
-		registers_name[numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_cmp(void)
-{
-	Uint32 srcreg, dstreg;
-	
-	srcreg = (cur_inst>>4) & BITMASK(3);
-	dstreg = (cur_inst>>3) & 1;
-
-	switch(srcreg) {
-		case 0:
-			srcreg = DSP_REG_A+(dstreg ^ 1);
-			break;
-		case 4:
-			srcreg = DSP_REG_X0;
-			break;
-		case 5:
-			srcreg = DSP_REG_Y0;
-			break;
-		case 6:
-			srcreg = DSP_REG_X1;
-			break;
-		case 7:
-			srcreg = DSP_REG_Y1;
-			break;
-	}
-
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: cmp %s,%s %s\n",
-		dsp_core->pc,
-		registers_name[srcreg],
-		registers_name[DSP_REG_A+dstreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_cmpm(void)
-{
-	Uint32 srcreg, dstreg;
-	
-	srcreg = (cur_inst>>4) & BITMASK(3);
-	dstreg = (cur_inst>>3) & 1;
-
-	switch(srcreg) {
-		case 0:
-			srcreg = DSP_REG_A+(dstreg ^ 1);
-			break;
-		case 4:
-			srcreg = DSP_REG_X0;
-			break;
-		case 5:
-			srcreg = DSP_REG_Y0;
-			break;
-		case 6:
-			srcreg = DSP_REG_X1;
-			break;
-		case 7:
-			srcreg = DSP_REG_Y1;
-			break;
-	}
-
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: cmpm %s,%s %s\n",
-		dsp_core->pc,
-		registers_name[srcreg],
-		registers_name[DSP_REG_A+dstreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_eor(void)
-{
-	Uint32 srcreg, dstreg;
-
-	switch((cur_inst>>4) & BITMASK(2)) {
-		case 1:
-			srcreg=DSP_REG_Y0;
-			break;
-		case 2:
-			srcreg=DSP_REG_X1;
-			break;
-		case 3:
-			srcreg=DSP_REG_Y1;
-			break;
-		case 0:
-		default:
-			srcreg=DSP_REG_X0;
-	}
-	dstreg = DSP_REG_A+((cur_inst>>3) & 1);
-
-	registers_changed[dstreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: eor %s,%s %s\n",
-		dsp_core->pc,
-		registers_name[srcreg],
-		registers_name[dstreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_lsl(void)
-{
-	Uint32 numreg;
-
-	numreg = DSP_REG_A+((cur_inst>>3) & 1);
-
-	registers_changed[numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: lsl %s %s\n",
-		dsp_core->pc,
-		registers_name[numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_lsr(void)
-{
-	Uint32 numreg;
-
-	numreg = DSP_REG_A+((cur_inst>>3) & 1);
-
-	registers_changed[numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: lsr %s %s\n",
-		dsp_core->pc,
-		registers_name[numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_mac(void)
-{
-	const char *sign_name;
-	Uint32 src1reg=DSP_REG_NULL, src2reg=DSP_REG_NULL, dstreg;
-
-	if (cur_inst & (1<<2)) {
-		sign_name="-";
-	} else {
-		sign_name="";
-	}
-	
-	switch((cur_inst>>4) & BITMASK(3)) {
-		case 0:
-			src1reg = DSP_REG_X0;
-			src2reg = DSP_REG_X0;
-			break;
-		case 1:
-			src1reg = DSP_REG_Y0;
-			src2reg = DSP_REG_Y0;
-			break;
-		case 2:
-			src1reg = DSP_REG_X1;
-			src2reg = DSP_REG_X0;
-			break;
-		case 3:
-			src1reg = DSP_REG_Y1;
-			src2reg = DSP_REG_Y0;
-			break;
-		case 4:
-			src1reg = DSP_REG_X0;
-			src2reg = DSP_REG_Y1;
-			break;
-		case 5:
-			src1reg = DSP_REG_Y0;
-			src2reg = DSP_REG_X0;
-			break;
-		case 6:
-			src1reg = DSP_REG_X1;
-			src2reg = DSP_REG_Y0;
-			break;
-		case 7:
-			src1reg = DSP_REG_Y1;
-			src2reg = DSP_REG_X1;
-			break;
-	}
-	dstreg = (cur_inst>>3) & 1;
-
-	registers_changed[DSP_REG_A+dstreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: mac %s%s,%s,%s %s\n",
-		dsp_core->pc,
-		sign_name,
-		registers_name[src1reg],
-		registers_name[src2reg],
-		registers_name[DSP_REG_A+dstreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_macr(void)
-{
-	const char *sign_name;
-	Uint32 src1reg=DSP_REG_NULL, src2reg=DSP_REG_NULL, dstreg;
-
-	if (cur_inst & (1<<2)) {
-		sign_name="-";
-	} else {
-		sign_name="";
-	}
-	
-	switch((cur_inst>>4) & BITMASK(3)) {
-		case 0:
-			src1reg = DSP_REG_X0;
-			src2reg = DSP_REG_X0;
-			break;
-		case 1:
-			src1reg = DSP_REG_Y0;
-			src2reg = DSP_REG_Y0;
-			break;
-		case 2:
-			src1reg = DSP_REG_X1;
-			src2reg = DSP_REG_X0;
-			break;
-		case 3:
-			src1reg = DSP_REG_Y1;
-			src2reg = DSP_REG_Y0;
-			break;
-		case 4:
-			src1reg = DSP_REG_X0;
-			src2reg = DSP_REG_Y1;
-			break;
-		case 5:
-			src1reg = DSP_REG_Y0;
-			src2reg = DSP_REG_X0;
-			break;
-		case 6:
-			src1reg = DSP_REG_X1;
-			src2reg = DSP_REG_Y0;
-			break;
-		case 7:
-			src1reg = DSP_REG_Y1;
-			src2reg = DSP_REG_X1;
-			break;
-	}
-	dstreg = (cur_inst>>3) & 1;
-
-	registers_changed[DSP_REG_A+dstreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: macr %s%s,%s,%s %s\n",
-		dsp_core->pc,
-		sign_name,
-		registers_name[src1reg],
-		registers_name[src2reg],
-		registers_name[DSP_REG_A+dstreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_move(void)
-{
-	fprintf(stderr,"Dsp: 0x%04x: move %s\n",dsp_core->pc, parallelmove_name);
-}
-
-static void dsp_move_nopm(void)
-{
-	dsp_pm();
-	fprintf(stderr,"Dsp: 0x%04x: move %s\n",dsp_core->pc, parallelmove_name);
-}
-
-static void dsp_mpy(void)
-{
-	const char *sign_name;
-	Uint32 src1reg=DSP_REG_NULL, src2reg=DSP_REG_NULL, dstreg;
-
-	if (cur_inst & (1<<2)) {
-		sign_name="-";
-	} else {
-		sign_name="";
-	}
-	
-	switch((cur_inst>>4) & BITMASK(3)) {
-		case 0:
-			src1reg = DSP_REG_X0;
-			src2reg = DSP_REG_X0;
-			break;
-		case 1:
-			src1reg = DSP_REG_Y0;
-			src2reg = DSP_REG_Y0;
-			break;
-		case 2:
-			src1reg = DSP_REG_X1;
-			src2reg = DSP_REG_X0;
-			break;
-		case 3:
-			src1reg = DSP_REG_Y1;
-			src2reg = DSP_REG_Y0;
-			break;
-		case 4:
-			src1reg = DSP_REG_X0;
-			src2reg = DSP_REG_Y1;
-			break;
-		case 5:
-			src1reg = DSP_REG_Y0;
-			src2reg = DSP_REG_X0;
-			break;
-		case 6:
-			src1reg = DSP_REG_X1;
-			src2reg = DSP_REG_Y0;
-			break;
-		case 7:
-			src1reg = DSP_REG_Y1;
-			src2reg = DSP_REG_X1;
-			break;
-	}
-	dstreg = (cur_inst>>3) & 1;
-
-	registers_changed[DSP_REG_A+dstreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: mpy %s%s,%s,%s %s\n",
-		dsp_core->pc,
-		sign_name,
-		registers_name[src1reg],
-		registers_name[src2reg],
-		registers_name[DSP_REG_A+dstreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_mpyr(void)
-{
-	const char *sign_name;
-	Uint32 src1reg=DSP_REG_NULL, src2reg=DSP_REG_NULL, dstreg;
-
-	if (cur_inst & (1<<2)) {
-		sign_name="-";
-	} else {
-		sign_name="";
-	}
-	
-	switch((cur_inst>>4) & BITMASK(3)) {
-		case 0:
-			src1reg = DSP_REG_X0;
-			src2reg = DSP_REG_X0;
-			break;
-		case 1:
-			src1reg = DSP_REG_Y0;
-			src2reg = DSP_REG_Y0;
-			break;
-		case 2:
-			src1reg = DSP_REG_X1;
-			src2reg = DSP_REG_X0;
-			break;
-		case 3:
-			src1reg = DSP_REG_Y1;
-			src2reg = DSP_REG_Y0;
-			break;
-		case 4:
-			src1reg = DSP_REG_X0;
-			src2reg = DSP_REG_Y1;
-			break;
-		case 5:
-			src1reg = DSP_REG_Y0;
-			src2reg = DSP_REG_X0;
-			break;
-		case 6:
-			src1reg = DSP_REG_X1;
-			src2reg = DSP_REG_Y0;
-			break;
-		case 7:
-			src1reg = DSP_REG_Y1;
-			src2reg = DSP_REG_X1;
-			break;
-	}
-	dstreg = (cur_inst>>3) & 1;
-
-	registers_changed[DSP_REG_A+dstreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: mpyr %s%s,%s,%s %s\n",
-		dsp_core->pc,
-		sign_name,
-		registers_name[src1reg],
-		registers_name[src2reg],
-		registers_name[DSP_REG_A+dstreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_neg(void)
-{
-	Uint32 numreg;
-
-	numreg = DSP_REG_A+((cur_inst>>3) & 1);
-
-	registers_changed[numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: neg %s %s\n",
-		dsp_core->pc,
-		registers_name[numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_not(void)
-{
-	Uint32 numreg;
-
-	numreg = DSP_REG_A+((cur_inst>>3) & 1);
-
-	registers_changed[numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: not %s %s\n",
-		dsp_core->pc,
-		registers_name[numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_or(void)
-{
-	Uint32 srcreg, dstreg;
-
-	switch((cur_inst>>4) & BITMASK(2)) {
-		case 1:
-			srcreg=DSP_REG_Y0;
-			break;
-		case 2:
-			srcreg=DSP_REG_X1;
-			break;
-		case 3:
-			srcreg=DSP_REG_Y1;
-			break;
-		case 0:
-		default:
-			srcreg=DSP_REG_X0;
-	}
-	dstreg = DSP_REG_A+((cur_inst>>3) & 1);
-
-	registers_changed[dstreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: or %s,%s %s\n",
-		dsp_core->pc,
-		registers_name[srcreg],
-		registers_name[dstreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_rnd(void)
-{
-	Uint32 numreg;
-
-	numreg = DSP_REG_A+((cur_inst>>3) & 1);
-
-	registers_changed[numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: rnd %s %s\n",
-		dsp_core->pc,
-		registers_name[numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_rol(void)
-{
-	Uint32 numreg;
-
-	numreg = DSP_REG_A+((cur_inst>>3) & 1);
-
-	registers_changed[numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: rol %s %s\n",
-		dsp_core->pc,
-		registers_name[numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_ror(void)
-{
-	Uint32 numreg;
-
-	numreg = DSP_REG_A+((cur_inst>>3) & 1);
-
-	registers_changed[numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: ror %s %s\n",
-		dsp_core->pc,
-		registers_name[numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_sbc(void)
-{
-	const char *srcname;
-	Uint32 numreg;
-
-	if (cur_inst & (1<<4)) {
-		srcname="y";
-	} else {
-		srcname="x";
-	}
-
-	numreg = DSP_REG_A+((cur_inst>>3) & 1);
-
-	registers_changed[numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: sbc %s,%s %s\n",
-		dsp_core->pc,
-		srcname,
-		registers_name[numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_sub(void)
-{
-	const char *srcname;
-	Uint32 srcreg, dstreg;
-	
-	srcreg = (cur_inst>>4) & BITMASK(3);
-	dstreg = (cur_inst>>3) & 1;
-
-	switch(srcreg) {
-		case 1:
-			srcreg = dstreg ^ 1;
-			srcname = registers_name[DSP_REG_A+srcreg];
-			break;
-		case 2:
-			srcname="x";
-			break;
-		case 3:
-			srcname="y";
-			break;
-		case 4:
-			srcname=registers_name[DSP_REG_X0];
-			break;
-		case 5:
-			srcname=registers_name[DSP_REG_Y0];
-			break;
-		case 6:
-			srcname=registers_name[DSP_REG_X1];
-			break;
-		case 7:
-			srcname=registers_name[DSP_REG_Y1];
-			break;
-		default:
-			srcname="???";
-			break;
-	}
-
-	registers_changed[DSP_REG_A+dstreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: sub %s,%s %s\n",
-		dsp_core->pc,
-		srcname,
-		registers_name[DSP_REG_A+dstreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_subl(void)
-{
-	Uint32 numreg;
-
-	numreg = (cur_inst>>3) & 1;
-
-	registers_changed[DSP_REG_A+numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: subl %s,%s %s\n",
-		dsp_core->pc,
-		registers_name[DSP_REG_A+(numreg ^ 1)],
-		registers_name[DSP_REG_A+numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_subr(void)
-{
-	Uint32 numreg;
-
-	numreg = (cur_inst>>3) & 1;
-
-	registers_changed[DSP_REG_A+numreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: subr %s,%s %s\n",
-		dsp_core->pc,
-		registers_name[DSP_REG_A+(numreg ^ 1)],
-		registers_name[DSP_REG_A+numreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_tfr(void)
-{
-	Uint32 srcreg, dstreg;
-	
-	srcreg = (cur_inst>>4) & BITMASK(3);
-	dstreg = (cur_inst>>3) & 1;
-
-	switch(srcreg) {
-		case 4:
-			srcreg = DSP_REG_X0;
-			break;
-		case 5:
-			srcreg = DSP_REG_Y0;
-			break;
-		case 6:
-			srcreg = DSP_REG_X1;
-			break;
-		case 7:
-			srcreg = DSP_REG_Y1;
-			break;
-		case 0:
-		default:
-			srcreg = DSP_REG_A+(dstreg ^ 1);
-			break;
-	}
-
-	registers_changed[DSP_REG_A+dstreg]=1;
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: tfr %s,%s %s\n",
-		dsp_core->pc,
-		registers_name[srcreg],
-		registers_name[DSP_REG_A+dstreg],
-		parallelmove_name
-	);
-}
-
-static void dsp_tst(void)
-{
-	registers_changed[DSP_REG_SR]=1;
-
-	fprintf(stderr,"Dsp: 0x%04x: tst %s %s\n",
-		dsp_core->pc,
-		registers_name[DSP_REG_A+((cur_inst>>3) & 1)],
-		parallelmove_name
-	);
+	snprintf(parallelmove_name, sizeof(parallelmove_name), "%-16s %s", parallel_instr1, parallel_instr2);
 }

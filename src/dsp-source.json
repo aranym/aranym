@@ -1,0 +1,54 @@
+{
+  "repository": "https://github.com/hatari/hatari",
+  "commit": "8a850e712ffa58342ab781010d88dbc11023de59",
+  "license": "GPL-2.0-or-later",
+  "files": {
+    "src/dsp_cpu.c": {
+      "upstream_path": "src/falcon/dsp_cpu.c",
+      "upstream_sha256": "1b5b9bfab8b4a45cf7018c04abd30860d05da3f7be7ca5538844055bcb4d34f2",
+      "adapted_sha256": "52944af73a5a1c9f6c3bd7c4d7172dba0c1efa256a5d89f4c3027d800c726918"
+    },
+    "src/dsp_core.c": {
+      "upstream_path": "src/falcon/dsp_core.c",
+      "upstream_sha256": "12097d28d38d33acc2b0f00e68993435b20bbea3b276a912b85f5cc26dfe8865",
+      "adapted_sha256": "1d2c67372db1cdce4b237abd5d805bfdf98f45947deedb6d76565b75cf3ee125"
+    },
+    "src/dsp_disasm.c": {
+      "upstream_path": "src/falcon/dsp_disasm.c",
+      "upstream_sha256": "995dbbcc5f8b294a40f1a673d2a0029e727196a0d347078b682c5a9f64b75393",
+      "adapted_sha256": "4e217b740034d47d2c344af54caa4a01290bc3eca72ccd6ee241dcc19cd53e2b"
+    },
+    "src/include/dsp_cpu.h": {
+      "upstream_path": "src/falcon/dsp_cpu.h",
+      "upstream_sha256": "34f571bf430513f73807d408985d0a863ab9a9287e0eec9fcca47560920cfd8e",
+      "adapted_sha256": "a8dd5a07eb2963718bae5f68f9993287ef67c0ecb0ea77de08ac62f266d1e771"
+    },
+    "src/include/dsp_core.h": {
+      "upstream_path": "src/falcon/dsp_core.h",
+      "upstream_sha256": "e84d34761633cc7cdc587747657d75de7c2d0149765f39b5ff1d6e422e022f02",
+      "adapted_sha256": "885aec70bd29ece6c638e67c7a1a4e702fcd5a098b54d7fcf3b12ad80f1a9fe2"
+    },
+    "src/include/dsp_disasm.h": {
+      "upstream_path": "src/falcon/dsp_disasm.h",
+      "upstream_sha256": "19874b81d0b420e119e8f9170aaa9f4d2d6fad334117ab5e33ae54e5c6250f9c",
+      "adapted_sha256": "ccbf2cff03b2626bb44fe8334f05dc51edfe05a4aff34f7137a956b81f5da08d"
+    },
+    "src/audio_dma.cpp": {
+      "upstream_path": "src/falcon/crossbar.c",
+      "upstream_sha256": "67f842663afb509e741ebc8c718a20c24a52e9f7b7efbba96aacace0324158c7",
+      "adapted_sha256": "d0d40ac13f04b0518327b8f3f18114ecd92c3bfb2930d95520f6535dbd40f5c1"
+    },
+    "src/audio_crossbar.cpp": {
+      "upstream_path": "src/falcon/crossbar.c",
+      "upstream_sha256": "67f842663afb509e741ebc8c718a20c24a52e9f7b7efbba96aacace0324158c7",
+      "adapted_sha256": "18cdb8c7294adce509a60a9f71674c6119e9d1bda79233079478f92dda2f41c8"
+    }
+  },
+  "adapter_files": {
+    "src/dsp.cpp": "1ff6f6ce8c77dc0d2d421f9911a5a58f3769d71282d827220fd0fdf08b3c84d7",
+    "src/include/dsp.h": "fe722f7b6834bd7aeec9f78ff14887cff98a5a625af48e0d1e986e82b632ae48",
+    "src/include/dsp_host.h": "7a30750749bedc9d2deec53565e806960d7aff1c8d84a7b9d2601bc7731d70ec",
+    "src/include/audio_dma.h": "79bab4c18375ae1810f4679305641ea08133c38eb3e70b2f7d61e343ddb51c26",
+    "src/include/audio_crossbar.h": "00f9c12409959cdd51c5382f01a9af23149de776a971d9048148a9af6a13863d"
+  }
+}
