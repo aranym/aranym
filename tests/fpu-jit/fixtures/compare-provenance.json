@@ -1,0 +1,32 @@
+{
+  "compiler": "m68k-atari-mint-gcc (MiNT 20230719) 4.6.4",
+  "commands": [
+    [
+      "m68k-atari-mint-gcc",
+      "-m68040",
+      "-c",
+      "/build/aranym/tests/fpu-jit/guest/compare.S",
+      "-o",
+      "/build/out/fpucomp/compare.o"
+    ],
+    [
+      "m68k-atari-mint-gcc",
+      "-m68000",
+      "-msoft-float",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "/build/aranym/tests/fpu-jit/guest/compare.c",
+      "/build/out/fpucomp/compare.o",
+      "-o",
+      "/build/out/fpucomp/FPUCOMP.PRG"
+    ]
+  ],
+  "source_sha256": {
+    "guest/compare.c": "e76b2f9e4e65d95d0438a6897f539bd41d1c948a25f5e347d23e8510936180f3",
+    "guest/compare.S": "1b13d692da9f23f940fab2782223f9703744c8086025b43dc45c7a4643e1fc27"
+  },
+  "guest_sha256": {
+    "FPUCOMP.PRG": "b1222b920244c8e38135488ff84b3ecc95b5071ff4dba9fd2563016a1f7c84b0"
+  }
+}

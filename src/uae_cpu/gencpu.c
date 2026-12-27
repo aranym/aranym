@@ -980,9 +980,9 @@ static int source_is_imm1_8 (struct instr *i)
     return i->stype == 3;
 }
 
-/* the AArch64 JIT's flush_icache() takes an argument (unused) */
+/* the flush_icache() of the AArch64 and modern040 JITs takes an argument (unused) */
 static const char flush_icache_call[] =
-	"#if defined(CPU_aarch64)\n"
+	"#if defined(CPU_aarch64) || defined(MODERN040_JIT)\n"
 	"\t\tflush_icache(0);\n"
 	"#else\n"
 	"\t\tflush_icache();\n"

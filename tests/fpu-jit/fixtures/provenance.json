@@ -1,0 +1,64 @@
+{
+  "compiler": "m68k-atari-mint-gcc (MiNT 20230719) 4.6.4",
+  "commands": [
+    [
+      "m68k-atari-mint-gcc",
+      "-m68040",
+      "-c",
+      "/build/aranym/tests/fpu-jit/guest/probe.S",
+      "-o",
+      "/build/out/fpu/probe.o"
+    ],
+    [
+      "m68k-atari-mint-gcc",
+      "-m68000",
+      "-msoft-float",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "/build/aranym/tests/fpu-jit/guest/probe.c",
+      "/build/out/fpu/probe.o",
+      "-o",
+      "/build/out/fpu/FPU.PRG"
+    ],
+    [
+      "m68k-atari-mint-gcc",
+      "-m68000",
+      "-msoft-float",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "/build/aranym/tests/fpu-jit/guest/benchmark.c",
+      "/build/out/fpu/probe.o",
+      "-o",
+      "/build/out/fpu/FPUBENCH.PRG"
+    ],
+    [
+      "m68k-atari-mint-gcc",
+      "-m68000",
+      "-msoft-float",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "/build/aranym/tests/fpu-jit/guest/traps.c",
+      "/build/out/fpu/probe.o",
+      "-o",
+      "/build/out/fpu/FPUTRAP.PRG"
+    ]
+  ],
+  "source_sha256": {
+    "guest/benchmark.c": "fabb7af24ff586fab1cd8fdb812ab1a0cbfcbd10d26e2a905fccd77f72712e57",
+    "guest/compare.S": "1b13d692da9f23f940fab2782223f9703744c8086025b43dc45c7a4643e1fc27",
+    "guest/compare.c": "e76b2f9e4e65d95d0438a6897f539bd41d1c948a25f5e347d23e8510936180f3",
+    "guest/guard-benchmark.S": "4755419478fcfaba86952266f243b28de5076793958c1123253d25bf08e2c024",
+    "guest/guard-benchmark.c": "af44b5d5d18d6f3cceb9072c4717dec03dfecb247df8164988bd6637899c5910",
+    "guest/probe.S": "53140e246a934b6b374e00fb7c098b17bac36923e686fef02f2e231f6ca1c2ed",
+    "guest/probe.c": "5deb1a378a7565f337418aa109adbaf030b9f8b425cf9005b49faf9077796608",
+    "guest/traps.c": "afab2485fef8eb235e2f9ce76c6e6677da1ac7db1254bea2cb0e219c11191003"
+  },
+  "guest_sha256": {
+    "FPU.PRG": "f93186c35c4191f984787e6df49fc01ef6dc4b2dac0df4d2b60aa8b547620441",
+    "FPUTRAP.PRG": "f73fdd8ea689e2fa2416da3fe68d4182b5d2dc82bb761b09c72b8414b3d1f533",
+    "FPUBENCH.PRG": "ad2afd2a994e287a6e6260aa4e3e5a74067cca2ac6e30aaa3e7a9cdc94be8aa4"
+  }
+}

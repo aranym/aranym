@@ -32,6 +32,9 @@
 #if defined(CPU_aarch64) && defined(USE_JIT)
 /* the AArch64 JIT has its own header (which uses the same include guard) */
 #include "arm64/compemu_arm.h"
+#elif defined(MODERN040_JIT)
+/* so has the x86-64 JIT of the WinUAE-derived 68040 core */
+#include "modern040/compemu.h"
 #else
 
 #ifndef COMPEMU_H

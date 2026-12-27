@@ -1,0 +1,50 @@
+{
+  "compiler": "m68k-atari-mint-gcc (MiNT 20230719) 4.6.4",
+  "commands": [
+    [
+      "m68k-atari-mint-gcc",
+      "-m68040",
+      "-c",
+      "/build/aranym/tests/jit-hardware-probe/guest/probe.S",
+      "-o",
+      "/build/out/hw/NOPLESS.o"
+    ],
+    [
+      "m68k-atari-mint-gcc",
+      "-m68000",
+      "-msoft-float",
+      "-O2",
+      "/build/aranym/tests/jit-hardware-probe/guest/probe.c",
+      "/build/out/hw/NOPLESS.o",
+      "-o",
+      "/build/out/hw/NOPLESS.PRG"
+    ],
+    [
+      "m68k-atari-mint-gcc",
+      "-m68040",
+      "-DWITH_NOP=1",
+      "-c",
+      "/build/aranym/tests/jit-hardware-probe/guest/probe.S",
+      "-o",
+      "/build/out/hw/WITHNOP.o"
+    ],
+    [
+      "m68k-atari-mint-gcc",
+      "-m68000",
+      "-msoft-float",
+      "-O2",
+      "/build/aranym/tests/jit-hardware-probe/guest/probe.c",
+      "/build/out/hw/WITHNOP.o",
+      "-o",
+      "/build/out/hw/WITHNOP.PRG"
+    ]
+  ],
+  "source_sha256": {
+    "guest/probe.S": "4150bdb41497eb1a34463d7e765155c59dbeb3b8346aef257438d94c3c67171a",
+    "guest/probe.c": "53df5c751ca57b3b6312e233735c2cf1f5ab55681f02fe17ea5a74205b5c7254"
+  },
+  "guest_sha256": {
+    "NOPLESS.PRG": "a2236692b6e78a8fe2864f819a67ce4c8243f396a6c902a8c7d11a6bcb3abdf3",
+    "WITHNOP.PRG": "08e92f2fdf9c14b19a995c2823cbea5106746f7d4f8b5c28f1fd98077276a9fd"
+  }
+}

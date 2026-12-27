@@ -88,6 +88,14 @@
 	static char * next_address_32bit = (char *)MAP_BASE;
 #endif
 
+#if defined(HAVE_MMAP_VM) && defined(__linux__) && \
+	!defined(HAVE_MMAP_ANON) && !defined(HAVE_MMAP_ANONYMOUS)
+	/* Linux always has anonymous mappings, whatever configure found. A
+	   mapping of /dev/zero cannot be made executable where /dev is mounted
+	   noexec, and the JIT needs that for its code.  */
+	#define HAVE_MMAP_ANONYMOUS 1
+#endif
+
 #ifdef HAVE_MMAP_VM
 	#ifdef HAVE_MMAP_ANON
 	#define map_flags	(MAP_ANON | MAP_EXTRA_FLAGS)
@@ -332,8 +340,25 @@ bool vm_acquire_fixed(void * addr, size_t size, int options)
 #elif defined(HAVE_MMAP_VM)
 	const int extra_map_flags = translate_map_flags(options);
 
+#if defined(OS_linux) && defined(MODERN040_JIT)
+	// The modern040 build is not position independent and shares the low
+	// addresses with the host's own allocations: never map over them
+	int checked_flags = (extra_map_flags | map_flags) & ~MAP_FIXED;
+#ifdef MAP_FIXED_NOREPLACE
+	checked_flags |= MAP_FIXED_NOREPLACE;
+#endif
+	void *mapped = mmap(addr, size, VM_PAGE_DEFAULT, checked_flags, zero_fd, 0);
+	if (mapped == MAP_FAILED)
+		return false;
+	// older kernels take the address as a hint only
+	if (mapped != addr) {
+		munmap(mapped, size);
+		return false;
+	}
+#else
 	if (mmap((void *)addr, size, VM_PAGE_DEFAULT, extra_map_flags | map_flags | MAP_FIXED, zero_fd, 0) == MAP_FAILED)
 		return false;
+#endif
 #else
 #ifdef HAVE_WIN32_VM
 	// Windows cannot allocate Low Memory

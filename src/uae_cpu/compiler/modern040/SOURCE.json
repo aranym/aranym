@@ -1,0 +1,58 @@
+{
+  "repository": "https://github.com/tonioni/WinUAE",
+  "commit": "d82bc2549f27943d11dc59482d5388daf1c0f337",
+  "license": "GPL-2.0 (see ../../../modern040/COPYING.WinUAE)",
+  "note": "Files adapted to ARAnyM differ from their upstream; upstream_sha256 is the hash of the file they come from.",
+  "files": {
+    "codegen_x86.cpp": {
+      "upstream": "jit/x86/codegen_x86.cpp",
+      "upstream_sha256": "1eedbcce986aec141c87cf1a4ab03d402634794326648afc838958679b2fe733",
+      "unchanged": false
+    },
+    "codegen_x86.h": {
+      "upstream": "jit/x86/codegen_x86.h",
+      "upstream_sha256": "7b41444c4a60f2df4c07684775078c1513f9691960e024be1912e9e20604af4c",
+      "unchanged": true
+    },
+    "compemu.h": {
+      "upstream": "jit/x86/compemu_x86.h",
+      "upstream_sha256": "7f911458e1f5f17634764a56502a4063c54e32e46997b51f03bb09eff293a694",
+      "unchanged": false
+    },
+    "compemu_midfunc_x86.cpp": {
+      "upstream": "jit/x86/compemu_midfunc_x86.cpp",
+      "upstream_sha256": "7c3d51c90b39e5173dc325f58b6d4e961f85c679f0009f5ddec6a0d83dd06281",
+      "unchanged": false
+    },
+    "compemu_midfunc_x86.h": {
+      "upstream": "jit/x86/compemu_midfunc_x86.h",
+      "upstream_sha256": "d8e2dc3b64b3cacfe2b750b24ac9875bdc8099c450a5c51dafe7131befc9e40a",
+      "unchanged": true
+    },
+    "compemu_support.cpp": {
+      "upstream": "jit/x86/compemu_support_x86.cpp",
+      "upstream_sha256": "ff0033dcab22253f808ef44404bdb9a306a03f12c25a69eb2524bb88fca17d61",
+      "unchanged": false
+    },
+    "upstream-compemu.cpp": {
+      "upstream": "jit/x86/compemu_x86.cpp",
+      "upstream_sha256": "4d4a9f8ba51eb1cb6d40dc1cf26784c601652362a6b96d39d567eb281ce2d0e3",
+      "unchanged": false
+    },
+    "upstream-compstbl.cpp": {
+      "upstream": "jit/x86/compstbl_x86.cpp",
+      "upstream_sha256": "a01f52441cb5431ba8392de830bf0bf77075beffae8173851531eaff49c16b89",
+      "unchanged": false
+    },
+    "upstream-comptbl.h": {
+      "upstream": "jit/x86/comptbl_x86.h",
+      "upstream_sha256": "8b4e2229b7237fa6c7d00d361c82d0d671e09fe0cfd072078306949bee236848",
+      "unchanged": true
+    }
+  },
+  "aranym_files": {
+    "compemu_fpp.cpp": "ARAnyM's x87 FPU compiler (../compemu_fpp.cpp) with the operand and FPCR checks of the modern040 core",
+    "compemu_fpu_leaf.h": "extended-precision operands and leaf routines of the FPU JIT",
+    "compemu_fpu_numeric.h": "exact multiply, divide and square root for compemu_fpu_leaf.h"
+  }
+}
